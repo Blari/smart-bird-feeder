@@ -2127,32 +2127,81 @@ def render_analytics_tab(visits_df: pd.DataFrame, weather_df: pd.DataFrame, cfg:
             color="visits",
             color_continuous_scale=["#38BDF8", "#22C55E", "#F59E0B"],
         )
-        fig_prof.update_traces(marker_line_width=0)
-        fig_prof.update_layout(**pt, coloraxis_showscale=False, height=330, margin=dict(l=30, r=15, t=15, b=30))
+        fig_prof.update_traces(
+            marker_line_width=0,
+            hovertemplate="Время: <b>%{x}</b><br>Визитов: <b>%{y}</b><extra></extra>",
+        )
+        fig_prof.update_layout(**pt, coloraxis_showscale=False, height=340, margin=dict(l=30, r=15, t=20, b=30))
         st.plotly_chart(fig_prof, width="stretch", theme=None)
 
     with col_b:
         st.markdown("#### 4. Чем холоднее — тем чаще в гости?")
-        valid_t = daily.dropna(subset=["temp_mean"])
+        valid_t = daily.dropna(subset=["temp_mean"]).copy()
         if len(valid_t) >= 3:
             corr_t = float(valid_t["temp_mean"].corr(valid_t["visits_count"]))
-            fig_t = px.scatter(
-                valid_t,
-                x="temp_mean",
-                y="visits_count",
-                size="window_min",
-                size_max=16,
-                hover_data=["date", "first_time_str", "last_time_str"],
-                labels={"temp_mean": "Средняя температура (°C)", "visits_count": "Визитов в день"},
-                color="avg_brightness",
-                color_continuous_scale="YlOrRd",
+            short_dates = valid_t["date"].astype(str).map(lambda s: f"{s[8:10]}.{s[5:7]}" if len(s) >= 10 else s)
+            w_min = valid_t["window_min"].astype(float)
+            w_span = max(1.0, float(w_min.max() - w_min.min()))
+            sizes = (13.0 + (w_min - float(w_min.min())) / w_span * 9.0).tolist()
+            custom_t = np.stack(
+                [
+                    valid_t["date"].astype(str),
+                    valid_t["first_time_str"].astype(str),
+                    valid_t["last_time_str"].astype(str),
+                    valid_t["window_min"].astype(float),
+                    valid_t["avg_brightness"].astype(float),
+                ],
+                axis=-1,
+            )
+            fig_t = go.Figure()
+            fig_t.add_trace(
+                go.Scatter(
+                    x=valid_t["temp_mean"],
+                    y=valid_t["visits_count"],
+                    mode="markers+text" if len(valid_t) <= 12 else "markers",
+                    name="Дни наблюдений",
+                    text=short_dates,
+                    textposition="top center",
+                    textfont=dict(size=11, color="#CBD5E1" if dark else "#475569"),
+                    customdata=custom_t,
+                    hovertemplate=(
+                        "<b>%{customdata[0]}</b><br>"
+                        "Температура: <b>%{x:+.1f} °C</b><br>"
+                        "Визитов за день: <b>%{y}</b><br>"
+                        "Активность: %{customdata[1]}–%{customdata[2]} (%{customdata[3]:.0f} мин)<br>"
+                        "Яркость неба: %{customdata[4]:.0f}<extra></extra>"
+                    ),
+                    marker=dict(
+                        size=sizes,
+                        color=valid_t["avg_brightness"],
+                        colorscale=[[0.0, "#0284C7"], [0.5, "#15803D"], [1.0, "#D97706"]],
+                        line=dict(width=1.5, color="#111827" if dark else "#FFFFFF"),
+                        colorbar=dict(title="Яркость", thickness=12, len=0.78),
+                    ),
+                )
             )
             coef = np.polyfit(valid_t["temp_mean"], valid_t["visits_count"], 1)
             xs = np.linspace(valid_t["temp_mean"].min(), valid_t["temp_mean"].max(), 30)
             fig_t.add_trace(
-                go.Scatter(x=xs, y=coef[0] * xs + coef[1], mode="lines", name=f"Тренд (r = {corr_t:.2f})", line=dict(color="#22C55E", width=2.5, dash="dash"))
+                go.Scatter(
+                    x=xs,
+                    y=coef[0] * xs + coef[1],
+                    mode="lines",
+                    name=f"Тренд (r = {corr_t:.2f})",
+                    line=dict(color="#22C55E" if dark else "#15803D", width=2.2, dash="dash"),
+                    hovertemplate="Температура: %{x:+.1f} °C<br>По тренду: %{y:.0f} визитов<extra></extra>",
+                )
             )
-            fig_t.update_layout(**pt, height=330, margin=dict(l=30, r=15, t=15, b=30))
+            fig_t.update_layout(
+                **pt,
+                xaxis_title="Средняя температура (°C)",
+                yaxis_title="Визитов в день",
+                xaxis=dict(gridcolor=grid_color),
+                yaxis=dict(gridcolor=grid_color),
+                legend=dict(orientation="h", yanchor="bottom", y=1.04, x=0),
+                height=340,
+                margin=dict(l=35, r=15, t=40, b=30),
+            )
             st.plotly_chart(fig_t, width="stretch", theme=None)
             st.caption(
                 f"Связь с температурой (**r = {corr_t:.2f}**): чем холоднее на улице, тем больше энергии нужно птицам и тем чаще они прилетают."
@@ -2190,8 +2239,9 @@ def render_analytics_tab(visits_df: pd.DataFrame, weather_df: pd.DataFrame, cfg:
             x="timestamp",
             y="food_pct",
             labels={"timestamp": "Время", "food_pct": "Наполненность (%)"},
-            color_discrete_sequence=["#F59E0B"],
+            color_discrete_sequence=["#D97706"],
         )
+        fig_food.update_traces(hovertemplate="Время: <b>%{x}</b><br>Корм: <b>%{y:.0f}%</b><extra></extra>")
         fig_food.update_layout(**pt, yaxis=dict(range=[0, 105]), height=290, margin=dict(l=35, r=15, t=15, b=30))
         st.plotly_chart(fig_food, width="stretch", theme=None)
 

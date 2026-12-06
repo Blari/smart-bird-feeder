@@ -799,12 +799,16 @@ def inject_theme_css(dark: bool) -> None:
         opacity: 1 !important;
         pointer-events: auto !important;
       }}
+      button[data-testid="stExpandSidebarButton"],
       [data-testid="stExpandSidebarButton"] button,
       [data-testid="collapsedControl"] button {{
-        width: 22px !important;
-        min-width: 22px !important;
+        width: 24px !important;
+        min-width: 24px !important;
         height: 48px !important;
         padding: 0 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
         border-radius: 0 8px 8px 0 !important;
         background: {v['card_bg']} !important;
         border: 1px solid {v['sidebar_border']} !important;
@@ -813,9 +817,10 @@ def inject_theme_css(dark: bool) -> None:
         color: {v['text_muted']} !important;
         transition: width 0.15s ease, color 0.15s ease, border-color 0.15s ease !important;
       }}
+      button[data-testid="stExpandSidebarButton"]:hover,
       [data-testid="stExpandSidebarButton"] button:hover,
       [data-testid="collapsedControl"] button:hover {{
-        width: 26px !important;
+        width: 28px !important;
         color: {v['text_main']} !important;
         border-color: {v['card_hover_border']} !important;
       }}

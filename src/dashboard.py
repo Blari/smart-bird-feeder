@@ -553,98 +553,92 @@ _LIVE_MJPEG_VIEWER = st.components.v2.component(
 def inject_theme_css(dark: bool) -> None:
     if dark:
         v = {
-            "app_bg": "#111622",
-            "sidebar_bg": "linear-gradient(180deg, #151C2C 0%, #101624 100%)",
-            "sidebar_border": "#263147",
-            "card_bg": "#1A2233",
-            "card_border": "#2A364F",
-            "card_shadow": "rgba(0, 0, 0, 0.28)",
-            "text_main": "#F3F4F6",
+            "app_bg": "#0B0F17",
+            "sidebar_bg": "#0F141F",
+            "sidebar_border": "#1E293B",
+            "card_bg": "#111827",
+            "card_border": "#1F2937",
+            "card_hover_border": "#334155",
+            "card_shadow": "rgba(0, 0, 0, 0.32)",
+            "text_main": "#F8FAFC",
             "text_sub": "#CBD5E1",
             "text_muted": "#94A3B8",
-            "hero_bg": (
-                "radial-gradient(circle at 86% 18%, rgba(251, 191, 36, 0.20), transparent 44%),"
-                "radial-gradient(circle at 8% 85%, rgba(74, 222, 128, 0.16), transparent 42%),"
-                "linear-gradient(135deg, #1B253A 0%, #141D2E 100%)"
-            ),
-            "hero_border": "#2D3C59",
+            "hero_bg": "#111827",
+            "hero_border": "#1F2937",
             "kicker": "#4ADE80",
-            "tab_list_bg": "#182032",
-            "tab_hover_bg": "#232F46",
-            "tab_active_bg": "linear-gradient(135deg, rgba(34,197,94,0.24), rgba(16,185,129,0.16))",
-            "tab_active_text": "#86EFAC",
-            "tab_active_border": "#22C55E",
-            "story_bg": "linear-gradient(135deg, rgba(245,158,11,0.13) 0%, rgba(34,197,94,0.12) 100%)",
-            "story_border": "rgba(251,191,36,0.35)",
-            "solar_track": "#263147",
-            "solar_dawn": "#3B4A66",
-            "solar_day": "linear-gradient(90deg, rgba(245,158,11,0.42), rgba(251,191,36,0.28), rgba(234,88,12,0.42))",
+            "accent": "#22C55E",
+            "tab_list_bg": "#0F141F",
+            "tab_hover_bg": "#1E293B",
+            "tab_active_bg": "#1B2638",
+            "tab_active_text": "#F8FAFC",
+            "tab_active_border": "#334155",
+            "story_bg": "#111827",
+            "story_border": "#1F2937",
+            "solar_track": "#1E293B",
+            "solar_dawn": "#334155",
+            "solar_day": "rgba(245, 158, 11, 0.28)",
             "solar_now": "#F8FAFC",
-            "welcome_bg": "linear-gradient(155deg, #1A2233 0%, #152538 55%, #152826 100%)",
-            "welcome_border": "#2E6F52",
-            "step_bg": "#111827",
-            "step_border": "#2D4A42",
-            "guide_bg": "rgba(245, 158, 11, 0.12)",
-            "guide_border": "rgba(251, 191, 36, 0.32)",
-            "pill_gray_bg": "#1F293D",
-            "pill_gray_text": "#CBD5E1",
-            "pill_gray_border": "#364461",
-            "pill_green_bg": "rgba(34,197,94,0.18)",
-            "pill_green_text": "#86EFAC",
-            "pill_green_border": "#22C55E",
-            "pill_amber_bg": "rgba(245,158,11,0.18)",
-            "pill_amber_text": "#FDE68A",
-            "pill_amber_border": "#F59E0B",
-            "input_bg": "#151D2E",
-            "kpi_icon_filter": "brightness(0.88) saturate(1.15)",
+            "welcome_bg": "#111827",
+            "welcome_border": "#263449",
+            "step_bg": "#0F141F",
+            "step_border": "#1F2937",
+            "guide_bg": "#111827",
+            "guide_border": "#1F2937",
+            "pill_gray_bg": "#182132",
+            "pill_gray_text": "#94A3B8",
+            "pill_gray_border": "#283548",
+            "pill_green_bg": "rgba(34, 197, 94, 0.12)",
+            "pill_green_text": "#4ADE80",
+            "pill_green_border": "rgba(34, 197, 94, 0.35)",
+            "pill_amber_bg": "rgba(245, 158, 11, 0.12)",
+            "pill_amber_text": "#FBBF24",
+            "pill_amber_border": "rgba(245, 158, 11, 0.35)",
+            "input_bg": "#0F141F",
             "visit_accent": "#4ADE80",
         }
     else:
         v = {
-            "app_bg": "#FBF9F4",
-            "sidebar_bg": "linear-gradient(180deg, #FFFDF8 0%, #F4F8F1 100%)",
-            "sidebar_border": "#EAE2D3",
+            "app_bg": "#F7F8FA",
+            "sidebar_bg": "#FFFFFF",
+            "sidebar_border": "#E2E8F0",
             "card_bg": "#FFFFFF",
-            "card_border": "#EFE8DA",
-            "card_shadow": "rgba(120, 96, 62, 0.06)",
-            "text_main": "#1C1917",
-            "text_sub": "#44403C",
-            "text_muted": "#78716C",
-            "hero_bg": (
-                "radial-gradient(circle at 86% 18%, rgba(251, 191, 36, 0.28), transparent 44%),"
-                "radial-gradient(circle at 8% 85%, rgba(74, 222, 128, 0.18), transparent 42%),"
-                "linear-gradient(135deg, #FFFDF9 0%, #F4FBF4 100%)"
-            ),
-            "hero_border": "#E6DEC8",
+            "card_border": "#E2E8F0",
+            "card_hover_border": "#CBD5E1",
+            "card_shadow": "rgba(15, 23, 42, 0.04)",
+            "text_main": "#0F172A",
+            "text_sub": "#334155",
+            "text_muted": "#64748B",
+            "hero_bg": "#FFFFFF",
+            "hero_border": "#E2E8F0",
             "kicker": "#15803D",
-            "tab_list_bg": "#FFFFFF",
-            "tab_hover_bg": "#FAF6EE",
-            "tab_active_bg": "linear-gradient(135deg, #DCFCE7, #ECFDF5)",
-            "tab_active_text": "#166534",
-            "tab_active_border": "#86EFAC",
-            "story_bg": "linear-gradient(135deg, #FFFBEB 0%, #F0FDF4 100%)",
-            "story_border": "#FDE68A",
-            "solar_track": "#EDE8DC",
-            "solar_dawn": "#D6D3CD",
-            "solar_day": "linear-gradient(90deg, #FDE68A, #FEF3C7, #FDBA74)",
-            "solar_now": "#1C1917",
-            "welcome_bg": "linear-gradient(155deg, #FFFDF9 0%, #F0F9FF 55%, #ECFDF5 100%)",
-            "welcome_border": "#A7F3D0",
-            "step_bg": "#FFFFFF",
-            "step_border": "#D1FAE5",
-            "guide_bg": "#FFFBEB",
-            "guide_border": "#FDE68A",
-            "pill_gray_bg": "#FFFFFF",
-            "pill_gray_text": "#57534E",
-            "pill_gray_border": "#E7E0D2",
-            "pill_green_bg": "#DCFCE7",
+            "accent": "#15803D",
+            "tab_list_bg": "#F1F5F9",
+            "tab_hover_bg": "#E2E8F0",
+            "tab_active_bg": "#FFFFFF",
+            "tab_active_text": "#0F172A",
+            "tab_active_border": "#CBD5E1",
+            "story_bg": "#FFFFFF",
+            "story_border": "#E2E8F0",
+            "solar_track": "#E2E8F0",
+            "solar_dawn": "#CBD5E1",
+            "solar_day": "#FDE68A",
+            "solar_now": "#0F172A",
+            "welcome_bg": "#FFFFFF",
+            "welcome_border": "#CBD5E1",
+            "step_bg": "#F8FAFC",
+            "step_border": "#E2E8F0",
+            "guide_bg": "#FFFFFF",
+            "guide_border": "#E2E8F0",
+            "pill_gray_bg": "#F8FAFC",
+            "pill_gray_text": "#475569",
+            "pill_gray_border": "#CBD5E1",
+            "pill_green_bg": "#F0FDF4",
             "pill_green_text": "#166534",
-            "pill_green_border": "#86EFAC",
-            "pill_amber_bg": "#FEF3C7",
+            "pill_green_border": "#BBF7D0",
+            "pill_amber_bg": "#FFFBEB",
             "pill_amber_text": "#92400E",
-            "pill_amber_border": "#FCD34D",
+            "pill_amber_border": "#FDE68A",
             "input_bg": "#FFFFFF",
-            "kpi_icon_filter": "none",
             "visit_accent": "#15803D",
         }
 
@@ -657,7 +651,7 @@ def inject_theme_css(dark: bool) -> None:
         div[data-testid="stVerticalBlockBorderWrapper"] {{
           background: {v['card_bg']} !important;
           border-color: {v['card_border']} !important;
-          border-radius: 18px !important;
+          border-radius: 12px !important;
         }}
         div[data-testid="stExpander"],
         div[data-testid="stExpander"] details,
@@ -665,7 +659,7 @@ def inject_theme_css(dark: bool) -> None:
         div[data-testid="stExpander"] summary:hover {{
           background-color: {v['card_bg']} !important;
           border-color: {v['card_border']} !important;
-          border-radius: 16px !important;
+          border-radius: 10px !important;
           color: {v['text_main']} !important;
         }}
         div[data-testid="stExpander"] summary p,
@@ -678,14 +672,14 @@ def inject_theme_css(dark: bool) -> None:
           background-color: {v['input_bg']} !important;
           color: {v['text_main']} !important;
           border-color: {v['card_border']} !important;
-          border-radius: 12px !important;
+          border-radius: 8px !important;
         }}
         div[data-baseweb="select"] {{
           background-color: {v['input_bg']} !important;
           border: 1px solid {v['card_border']} !important;
-          border-radius: 12px !important;
+          border-radius: 8px !important;
           overflow: hidden !important;
-          min-height: 42px !important;
+          min-height: 40px !important;
         }}
         div[data-baseweb="select"] > div,
         div[data-baseweb="select"] > div > div,
@@ -710,7 +704,7 @@ def inject_theme_css(dark: bool) -> None:
         li[role="option"]:hover,
         li[role="option"][aria-selected="true"] {{
           background-color: {v['tab_hover_bg']} !important;
-          color: #86EFAC !important;
+          color: #4ADE80 !important;
         }}
         div.stButton > button[kind="secondary"] {{
           background: {v['card_bg']} !important;
@@ -718,17 +712,17 @@ def inject_theme_css(dark: bool) -> None:
           border: 1px solid {v['card_border']} !important;
         }}
         div.stButton > button[kind="secondary"]:hover {{
-          border-color: #22C55E !important;
-          color: #86EFAC !important;
+          border-color: {v['card_hover_border']} !important;
+          background: {v['tab_hover_bg']} !important;
         }}
         div[data-testid="stAlert"],
         div[data-testid="stAlertContainer"],
         div[data-testid="stAlert"] > div,
         div[role="alert"] {{
-          background-color: #16263A !important;
+          background-color: #131E30 !important;
           color: {v['text_main']} !important;
-          border: 1px solid #2D4A6F !important;
-          border-radius: 14px !important;
+          border: 1px solid #24344D !important;
+          border-radius: 10px !important;
         }}
         div[data-testid="stAlert"] p,
         div[data-testid="stAlert"] span,
@@ -743,12 +737,12 @@ def inject_theme_css(dark: bool) -> None:
         div[data-testid="stVerticalBlockBorderWrapper"] {{
           background: {v['card_bg']} !important;
           border-color: {v['card_border']} !important;
-          border-radius: 18px !important;
+          border-radius: 12px !important;
         }}
         div[data-testid="stExpander"] {{
           background: {v['card_bg']} !important;
           border-color: {v['card_border']} !important;
-          border-radius: 16px !important;
+          border-radius: 10px !important;
         }}
         """
     )
@@ -756,19 +750,9 @@ def inject_theme_css(dark: bool) -> None:
     css = f"""
     <style>
       @keyframes pulseWarm {{
-        0%   {{ box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.50); }}
-        70%  {{ box-shadow: 0 0 0 10px rgba(22, 163, 74, 0); }}
+        0%   {{ box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.42); }}
+        70%  {{ box-shadow: 0 0 0 7px rgba(22, 163, 74, 0); }}
         100% {{ box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }}
-      }}
-      @keyframes birdHop {{
-        0%, 100% {{ transform: translateY(0px) rotate(0deg); }}
-        50%      {{ transform: translateY(-5px) rotate(-2deg); }}
-      }}
-      @keyframes snowDrift {{
-        0%   {{ transform: translateY(-10px); opacity: 0; }}
-        20%  {{ opacity: 0.72; }}
-        85%  {{ opacity: 0.72; }}
-        100% {{ transform: translateY(120px); opacity: 0; }}
       }}
       @keyframes spinRefresh {{
         from {{ transform: rotate(0deg); }}
@@ -791,7 +775,8 @@ def inject_theme_css(dark: bool) -> None:
       }}
 
       html, body, [class*="css"] {{
-        font-family: "Segoe UI Variable", "Segoe UI", "Trebuchet MS", sans-serif;
+        font-family: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+        -webkit-font-smoothing: antialiased;
       }}
 
       header[data-testid="stHeader"] {{ background: transparent !important; }}
@@ -804,15 +789,15 @@ def inject_theme_css(dark: bool) -> None:
       [data-testid="stExpandSidebarButton"] button {{
         background: {v['card_bg']} !important;
         border: 1px solid {v['sidebar_border']} !important;
-        border-radius: 10px !important;
-        box-shadow: 0 2px 8px {v['card_shadow']} !important;
+        border-radius: 8px !important;
+        box-shadow: 0 1px 3px {v['card_shadow']} !important;
         color: {v['text_sub']} !important;
       }}
 
       .block-container {{
-        padding-top: 1.9rem !important;
+        padding-top: 1.5rem !important;
         padding-bottom: 2.5rem;
-        max-width: 1340px;
+        max-width: 1320px;
       }}
 
       {dark_native_overrides}
@@ -857,25 +842,25 @@ def inject_theme_css(dark: bool) -> None:
         display: none !important;
       }}
       section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] button {{
-        width: 24px !important;
-        min-width: 24px !important;
-        height: 54px !important;
+        width: 22px !important;
+        min-width: 22px !important;
+        height: 48px !important;
         padding: 0 !important;
         opacity: 1 !important;
         visibility: visible !important;
         pointer-events: auto !important;
-        border-radius: 0 10px 10px 0 !important;
+        border-radius: 0 8px 8px 0 !important;
         background: {v['card_bg']} !important;
         border: 1px solid {v['sidebar_border']} !important;
         border-left: none !important;
-        box-shadow: 3px 2px 10px {v['card_shadow']} !important;
+        box-shadow: 2px 1px 6px {v['card_shadow']} !important;
         color: {v['text_muted']} !important;
-        transition: width 0.16s ease, color 0.16s ease, border-color 0.16s ease !important;
+        transition: width 0.15s ease, color 0.15s ease, border-color 0.15s ease !important;
       }}
       section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] button:hover {{
-        width: 28px !important;
-        color: {v['kicker']} !important;
-        border-color: {v['tab_active_border']} !important;
+        width: 26px !important;
+        color: {v['text_main']} !important;
+        border-color: {v['card_hover_border']} !important;
       }}
       section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {{
         padding-top: 0.9rem !important;
@@ -885,104 +870,96 @@ def inject_theme_css(dark: bool) -> None:
       section[data-testid="stSidebar"] h3 {{
         padding-top: 0 !important;
         margin-top: 0 !important;
+        font-size: 1.08rem !important;
+        font-weight: 700 !important;
+        letter-spacing: -0.015em !important;
       }}
       section[data-testid="stSidebar"] hr {{
-        margin: 0.6rem 0 0.85rem 0 !important;
+        margin: 0.55rem 0 0.8rem 0 !important;
+        border-color: {v['sidebar_border']} !important;
       }}
 
       .hero-card {{
         position: relative;
-        overflow: hidden;
         background: {v['hero_bg']};
-        border: 1.5px solid {v['hero_border']};
-        border-radius: 26px;
-        padding: 22px 28px;
-        margin-bottom: 18px;
+        border: 1px solid {v['hero_border']};
+        border-radius: 14px;
+        padding: 15px 20px;
+        margin-bottom: 14px;
         display: flex;
         justify-content: space-between;
         align-items: center;
         flex-wrap: wrap;
-        gap: 18px;
-        box-shadow: 0 12px 32px {v['card_shadow']};
+        gap: 14px;
+        box-shadow: 0 1px 3px {v['card_shadow']};
       }}
       .hero-left {{
         display: flex;
         align-items: center;
-        gap: 18px;
-        position: relative;
-        z-index: 2;
+        gap: 14px;
       }}
       .hero-bird {{
-        animation: birdHop 3.2s ease-in-out infinite;
         flex-shrink: 0;
+        display: flex;
+        align-items: center;
       }}
       .hero-kicker {{
-        font-size: 0.88rem;
-        font-weight: 700;
+        font-size: 0.74rem;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
         color: {v['kicker']};
-        margin-bottom: 3px;
+        margin-bottom: 2px;
       }}
       .hero-title {{
-        font-size: 1.82rem;
-        font-weight: 800;
-        letter-spacing: -0.02em;
+        font-size: 1.42rem;
+        font-weight: 700;
+        letter-spacing: -0.025em;
         color: {v['text_main']};
         line-height: 1.18;
       }}
       .hero-sub {{
-        font-size: 0.96rem;
-        color: {v['text_sub']};
-        margin-top: 5px;
-        max-width: 640px;
-      }}
-      .snow-flake {{
-        position: absolute;
-        top: -6px;
-        color: #93C5FD;
-        font-size: 14px;
-        pointer-events: none;
-        animation: snowDrift linear infinite;
-        z-index: 1;
+        font-size: 0.88rem;
+        color: {v['text_muted']};
+        margin-top: 3px;
+        max-width: 620px;
       }}
 
       .status-pill {{
-        position: relative;
-        z-index: 2;
         display: inline-flex;
         align-items: center;
-        gap: 9px;
-        padding: 10px 18px;
+        gap: 8px;
+        padding: 6px 13px;
         border-radius: 999px;
-        font-weight: 700;
-        font-size: 0.90rem;
-        box-shadow: 0 4px 12px {v['card_shadow']};
+        font-weight: 600;
+        font-size: 0.82rem;
+        letter-spacing: -0.005em;
       }}
-      .status-dot {{ width: 10px; height: 10px; border-radius: 50%; display: inline-block; }}
-      .pill-green {{ background: {v['pill_green_bg']}; color: {v['pill_green_text']}; border: 1.5px solid {v['pill_green_border']}; }}
-      .pill-green .status-dot {{ background: #22C55E; animation: pulseWarm 1.8s infinite; }}
-      .pill-amber {{ background: {v['pill_amber_bg']}; color: {v['pill_amber_text']}; border: 1.5px solid {v['pill_amber_border']}; }}
+      .status-dot {{ width: 8px; height: 8px; border-radius: 50%; display: inline-block; }}
+      .pill-green {{ background: {v['pill_green_bg']}; color: {v['pill_green_text']}; border: 1px solid {v['pill_green_border']}; }}
+      .pill-green .status-dot {{ background: #22C55E; animation: pulseWarm 2s infinite; }}
+      .pill-amber {{ background: {v['pill_amber_bg']}; color: {v['pill_amber_text']}; border: 1px solid {v['pill_amber_border']}; }}
       .pill-amber .status-dot {{ background: #F59E0B; }}
-      .pill-gray  {{ background: {v['pill_gray_bg']}; color: {v['pill_gray_text']}; border: 1.5px solid {v['pill_gray_border']}; }}
+      .pill-gray  {{ background: {v['pill_gray_bg']}; color: {v['pill_gray_text']}; border: 1px solid {v['pill_gray_border']}; }}
       .pill-gray .status-dot {{ background: #94A3B8; }}
 
       div[role="tablist"] {{
-        gap: 12px !important;
+        gap: 4px !important;
         background: {v['tab_list_bg']} !important;
-        padding: 10px 12px !important;
-        border-radius: 18px !important;
-        border: 1.5px solid {v['card_border']} !important;
-        box-shadow: 0 6px 18px {v['card_shadow']} !important;
-        margin-bottom: 16px !important;
+        padding: 5px !important;
+        border-radius: 11px !important;
+        border: 1px solid {v['card_border']} !important;
+        margin-bottom: 14px !important;
       }}
       button[role="tab"] {{
         height: auto !important;
-        padding: 13px 24px !important;
-        border-radius: 13px !important;
-        font-weight: 700 !important;
+        padding: 8px 16px !important;
+        border-radius: 8px !important;
+        font-weight: 600 !important;
         color: {v['text_muted']} !important;
         background: transparent !important;
-        border: 1.5px solid transparent !important;
-        transition: all 0.16s ease !important;
+        border: 1px solid transparent !important;
+        transition: background 0.14s ease, color 0.14s ease !important;
       }}
       button[role="tab"]:hover {{
         background: {v['tab_hover_bg']} !important;
@@ -991,12 +968,13 @@ def inject_theme_css(dark: bool) -> None:
       button[role="tab"][aria-selected="true"] {{
         background: {v['tab_active_bg']} !important;
         color: {v['tab_active_text']} !important;
-        border: 1.5px solid {v['tab_active_border']} !important;
+        border: 1px solid {v['tab_active_border']} !important;
+        box-shadow: 0 1px 2px {v['card_shadow']} !important;
       }}
       button[role="tab"] p {{
-        font-size: 1.06rem !important;
+        font-size: 0.92rem !important;
         line-height: 1.25 !important;
-        padding: 0 4px !important;
+        padding: 0 2px !important;
         margin: 0 !important;
         color: inherit !important;
       }}
@@ -1008,103 +986,103 @@ def inject_theme_css(dark: bool) -> None:
 
       .story-card {{
         background: {v['story_bg']};
-        border: 1.5px solid {v['story_border']};
-        border-radius: 20px;
-        padding: 16px 22px;
-        margin: 6px 0 16px 0;
-        color: {v['text_main']};
-        font-size: 0.98rem;
+        border: 1px solid {v['story_border']};
+        border-left: 3px solid {v['accent']};
+        border-radius: 10px;
+        padding: 14px 18px;
+        margin: 4px 0 14px 0;
+        color: {v['text_sub']};
+        font-size: 0.92rem;
         line-height: 1.55;
+        box-shadow: 0 1px 2px {v['card_shadow']};
       }}
+      .story-card b {{ color: {v['text_main']}; }}
 
       .kpi-grid {{
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 14px;
-        margin: 10px 0 18px 0;
+        gap: 12px;
+        margin: 8px 0 16px 0;
       }}
       .kpi-grid-side {{
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 8px;
-        margin: 0 0 12px 0;
+        margin: 0 0 10px 0;
       }}
       .kpi-grid-side .kpi-card {{
         padding: 10px 11px;
-        border-radius: 14px;
+        border-radius: 10px;
       }}
       .kpi-grid-side .kpi-head {{
-        font-size: 0.72rem;
-        gap: 5px;
+        font-size: 0.69rem;
+        gap: 4px;
       }}
       .kpi-grid-side .kpi-icon {{
-        width: 22px;
-        height: 22px;
-        border-radius: 7px;
         font-size: 0.80rem;
       }}
       .kpi-grid-side .kpi-value {{
-        font-size: 1.28rem;
-        margin-top: 5px;
+        font-size: 1.24rem;
+        margin-top: 4px;
       }}
       .kpi-grid-side .kpi-foot {{
         font-size: 0.70rem;
         line-height: 1.25;
-        margin-top: 3px;
+        margin-top: 2px;
       }}
       @media (max-width: 900px) {{
         .kpi-grid {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
       }}
       .kpi-card {{
         background: {v['card_bg']};
-        border: 1.5px solid {v['card_border']};
-        border-radius: 20px;
-        padding: 16px 20px;
-        box-shadow: 0 6px 18px {v['card_shadow']};
-        transition: transform 0.18s ease, box-shadow 0.18s ease;
+        border: 1px solid {v['card_border']};
+        border-radius: 12px;
+        padding: 14px 16px;
+        box-shadow: 0 1px 2px {v['card_shadow']};
+        transition: border-color 0.15s ease;
       }}
       .kpi-card:hover {{
-        transform: translateY(-3px);
+        border-color: {v['card_hover_border']};
       }}
       .kpi-head {{
         display: flex;
         align-items: center;
-        gap: 9px;
-        font-size: 0.86rem;
+        gap: 6px;
+        font-size: 0.74rem;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
         color: {v['text_muted']};
-        font-weight: 700;
+        font-weight: 600;
       }}
       .kpi-icon {{
-        width: 32px;
-        height: 32px;
-        border-radius: 11px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 1.05rem;
-        background: var(--kpi-bg, #DCFCE7);
-        filter: {v['kpi_icon_filter']};
+        font-size: 0.90rem;
+        background: transparent;
       }}
       .kpi-value {{
-        font-size: 1.82rem;
-        font-weight: 800;
+        font-size: 1.68rem;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        font-variant-numeric: tabular-nums;
         color: {v['text_main']};
-        margin-top: 8px;
+        margin-top: 6px;
         line-height: 1.15;
       }}
       .kpi-foot {{
-        font-size: 0.83rem;
+        font-size: 0.80rem;
         color: {v['text_muted']};
-        margin-top: 5px;
+        margin-top: 4px;
       }}
 
       .solar-box {{
         background: {v['card_bg']};
-        border: 1.5px solid {v['card_border']};
-        border-radius: 20px;
-        padding: 16px 22px;
-        margin-bottom: 16px;
-        box-shadow: 0 6px 18px {v['card_shadow']};
+        border: 1px solid {v['card_border']};
+        border-radius: 12px;
+        padding: 14px 18px;
+        margin-bottom: 14px;
+        box-shadow: 0 1px 2px {v['card_shadow']};
       }}
       .solar-header {{
         display: flex;
@@ -1112,13 +1090,14 @@ def inject_theme_css(dark: bool) -> None:
         align-items: center;
         flex-wrap: wrap;
         gap: 8px;
-        margin-bottom: 12px;
-        font-size: 0.92rem;
+        margin-bottom: 10px;
+        font-size: 0.87rem;
         color: {v['text_sub']};
+        font-variant-numeric: tabular-nums;
       }}
       .solar-track {{
         position: relative;
-        height: 26px;
+        height: 14px;
         border-radius: 999px;
         background: {v['solar_track']};
         overflow: hidden;
@@ -1130,103 +1109,107 @@ def inject_theme_css(dark: bool) -> None:
       .solar-labels {{
         display: flex;
         justify-content: space-between;
-        margin-top: 8px;
-        font-size: 0.79rem;
+        margin-top: 7px;
+        font-size: 0.75rem;
         color: {v['text_muted']};
-        font-weight: 600;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
       }}
 
       .welcome-cam {{
         background: {v['welcome_bg']};
-        border: 2px dashed {v['welcome_border']};
-        border-radius: 24px;
-        padding: 30px 26px;
+        border: 1px dashed {v['welcome_border']};
+        border-radius: 14px;
+        padding: 28px 24px;
         text-align: center;
-        min-height: 365px;
+        min-height: 320px;
         display: flex;
         flex-direction: column;
         justify-content: center;
         align-items: center;
-        box-shadow: 0 6px 20px {v['card_shadow']};
       }}
       .welcome-title {{
-        font-size: 1.32rem;
-        font-weight: 800;
+        font-size: 1.22rem;
+        font-weight: 700;
         color: {v['text_main']};
         margin: 12px 0 6px 0;
       }}
       .welcome-sub {{
-        font-size: 0.95rem;
-        color: {v['text_sub']};
+        font-size: 0.90rem;
+        color: {v['text_muted']};
         max-width: 460px;
-        margin-bottom: 20px;
+        margin-bottom: 18px;
         line-height: 1.5;
       }}
       .step-pills {{
         display: flex;
-        gap: 10px;
+        gap: 8px;
         flex-wrap: wrap;
         justify-content: center;
       }}
       .step-pill {{
         background: {v['step_bg']};
-        border: 1.5px solid {v['step_border']};
-        border-radius: 14px;
-        padding: 10px 16px;
-        font-size: 0.88rem;
-        font-weight: 700;
-        color: {v['text_main']};
+        border: 1px solid {v['step_border']};
+        border-radius: 8px;
+        padding: 8px 14px;
+        font-size: 0.84rem;
+        font-weight: 600;
+        color: {v['text_sub']};
       }}
 
       .visit-card {{
         background: {v['card_bg']};
-        border: 1.5px solid {v['card_border']};
-        border-left: 5px solid #22C55E;
-        border-radius: 16px;
-        padding: 12px 16px;
-        margin-bottom: 10px;
+        border: 1px solid {v['card_border']};
+        border-left: 3px solid {v['accent']};
+        border-radius: 10px;
+        padding: 10px 13px;
+        margin-bottom: 8px;
       }}
       .visit-top {{
         display: flex;
         justify-content: space-between;
-        font-size: 0.92rem;
-        font-weight: 700;
+        font-size: 0.88rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
         color: {v['text_main']};
       }}
       .visit-birds {{ color: {v['visit_accent']}; }}
       .visit-meta {{
-        font-size: 0.82rem;
+        font-size: 0.78rem;
         color: {v['text_muted']};
-        margin-top: 4px;
+        margin-top: 3px;
       }}
 
       .guide-card {{
         background: {v['guide_bg']};
         border: 1px solid {v['guide_border']};
-        border-radius: 16px;
-        padding: 12px 14px;
-        font-size: 0.83rem;
+        border-left: 3px solid {v['accent']};
+        border-radius: 10px;
+        padding: 11px 13px;
+        font-size: 0.82rem;
         color: {v['text_sub']};
-        line-height: 1.48;
+        line-height: 1.5;
       }}
+      .guide-card b {{ color: {v['text_main']}; }}
       .food-card {{
         background: {v['card_bg']};
-        border: 1.5px solid {v['card_border']};
-        border-radius: 16px;
-        padding: 11px 13px;
-        margin-bottom: 12px;
+        border: 1px solid {v['card_border']};
+        border-radius: 10px;
+        padding: 10px 12px;
+        margin-bottom: 10px;
       }}
       .food-top {{
         display: flex;
         justify-content: space-between;
         align-items: center;
-        font-size: 0.82rem;
-        font-weight: 700;
+        font-size: 0.78rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
         color: {v['text_main']};
         margin-bottom: 7px;
       }}
       .food-track {{
-        height: 10px;
+        height: 7px;
         border-radius: 999px;
         background: {v['solar_track']};
         overflow: hidden;
@@ -1237,17 +1220,17 @@ def inject_theme_css(dark: bool) -> None:
         transition: width 0.35s ease;
       }}
       .food-sub {{
-        font-size: 0.74rem;
+        font-size: 0.73rem;
         color: {v['text_muted']};
         margin-top: 6px;
       }}
 
       div.stButton > button {{
-        border-radius: 12px !important;
-        font-weight: 700 !important;
-        min-height: 42px !important;
-        padding-top: 0.45rem !important;
-        padding-bottom: 0.45rem !important;
+        border-radius: 8px !important;
+        font-weight: 600 !important;
+        min-height: 38px !important;
+        padding-top: 0.35rem !important;
+        padding-bottom: 0.35rem !important;
       }}
 
       /* Мобильная полоска ключевых цифр под видео (на ПК скрыта — там открыт сайдбар) */
@@ -1269,36 +1252,38 @@ def inject_theme_css(dark: bool) -> None:
           padding-bottom: 1.5rem !important;
         }}
 
-        /* Компактная шапка в 2 аккуратные строки без наложений */
+        /* Компактная строгая шапка на мобильных (в 1 строку) */
         .hero-card {{
-          padding: 10px 14px !important;
-          border-radius: 16px !important;
+          padding: 10px 13px !important;
+          border-radius: 12px !important;
           margin-bottom: 8px !important;
-          gap: 7px !important;
-          flex-direction: column !important;
-          align-items: flex-start !important;
+          gap: 8px !important;
+          flex-direction: row !important;
+          justify-content: space-between !important;
+          align-items: center !important;
           flex-wrap: nowrap !important;
         }}
         .hero-left {{
-          gap: 10px !important;
+          gap: 9px !important;
           min-width: 0 !important;
-          width: 100% !important;
+          flex: 1 1 auto !important;
+          width: auto !important;
         }}
         .hero-bird svg {{
-          width: 34px !important;
-          height: 31px !important;
+          width: 32px !important;
+          height: 32px !important;
         }}
-        .hero-kicker, .hero-sub, .snow-flake {{
+        .hero-kicker, .hero-sub {{
           display: none !important;
         }}
         .hero-title {{
-          font-size: 1.12rem !important;
-          line-height: 1.2 !important;
+          font-size: 1.04rem !important;
+          line-height: 1.15 !important;
           margin: 0 !important;
         }}
         .status-pill {{
-          font-size: 0.76rem !important;
-          padding: 4px 10px !important;
+          font-size: 0.72rem !important;
+          padding: 4px 9px !important;
           white-space: nowrap !important;
         }}
 
@@ -1406,53 +1391,37 @@ def plotly_theme_kwargs(dark: bool) -> dict[str, Any]:
         return {
             "template": "plotly_dark",
             "paper_bgcolor": "rgba(0,0,0,0)",
-            "plot_bgcolor": "rgba(26,34,51,0.85)",
-            "font": dict(color="#E2E8F0"),
+            "plot_bgcolor": "#111827",
+            "font": dict(color="#E2E8F0", family="Inter, Segoe UI, sans-serif"),
         }
     return {
         "template": "plotly_white",
         "paper_bgcolor": "rgba(0,0,0,0)",
-        "plot_bgcolor": "rgba(255,255,255,0.92)",
-        "font": dict(color="#292524"),
+        "plot_bgcolor": "#FFFFFF",
+        "font": dict(color="#0F172A", family="Inter, Segoe UI, sans-serif"),
     }
 
 
 BIRD_SVG_SMALL = (
-    '<svg width="68" height="62" viewBox="0 0 96 86" fill="none" xmlns="http://www.w3.org/2000/svg">'
-    '<rect x="12" y="66" width="72" height="8" rx="4" fill="#D97706"/>'
-    '<rect x="24" y="62" width="48" height="5" rx="2.5" fill="#F59E0B"/>'
-    '<ellipse cx="48" cy="45" rx="22" ry="17" fill="#FDE047"/>'
-    '<path d="M27 42C29 29 44 24 58 29C63 31 66 36 67 42C57 44 39 45 27 42Z" fill="#16A34A"/>'
-    '<circle cx="62" cy="30" r="12" fill="#1C1917"/>'
-    '<ellipse cx="64" cy="33" rx="6" ry="4.5" fill="#FFFFFF"/>'
-    '<circle cx="66" cy="28" r="2.2" fill="#FFFFFF"/>'
-    '<circle cx="66.6" cy="27.7" r="1.1" fill="#1C1917"/>'
-    '<path d="M73 30L82 32.5L73 35.5V30Z" fill="#F97316"/>'
-    '<path d="M27 46L13 52L18 43L27 46Z" fill="#1C1917"/>'
-    '<path d="M44 60V66M54 60V66" stroke="#92400E" stroke-width="2.5" stroke-linecap="round"/>'
+    '<svg width="42" height="42" viewBox="0 0 42 42" fill="none" xmlns="http://www.w3.org/2000/svg">'
+    '<rect width="42" height="42" rx="10" fill="#15803D"/>'
+    '<path d="M12 27C15 27 21 25.5 25 21.5C27.5 19 28.5 16.5 29.5 15.5L32.5 15L30.2 17.6C29.4 22.8 25.2 28.5 17 29.5L11.5 30L14 27.8C13 27.6 12.4 27.3 12 27Z" fill="#FFFFFF"/>'
+    '<path d="M13 24C14.5 18 19.5 14 25.5 14.5C23.5 17.8 19.5 21.8 13 24Z" fill="#BBF7D0"/>'
+    '<circle cx="27.2" cy="16.2" r="1.15" fill="#0F172A"/>'
     "</svg>"
 )
-BIRD_SVG_BIG = BIRD_SVG_SMALL.replace('width="68" height="62"', 'width="108" height="98"')
+BIRD_SVG_BIG = BIRD_SVG_SMALL.replace('width="42" height="42"', 'width="64" height="64"')
 
 CAT_SVG_SMALL = (
-    '<svg width="68" height="62" viewBox="0 0 96 86" fill="none" xmlns="http://www.w3.org/2000/svg">'
-    '<rect x="12" y="68" width="72" height="8" rx="4" fill="#B45309"/>'
-    '<path d="M27 32L22 14L38 24Z" fill="#64748B"/>'
-    '<path d="M69 32L74 14L58 24Z" fill="#64748B"/>'
-    '<path d="M28 29L25 18L35 25Z" fill="#FDA4AF"/>'
-    '<path d="M68 29L71 18L61 25Z" fill="#FDA4AF"/>'
-    '<ellipse cx="48" cy="48" rx="24" ry="20" fill="#94A3B8"/>'
-    '<circle cx="48" cy="36" r="18" fill="#94A3B8"/>'
-    '<circle cx="41" cy="35" r="3" fill="#0F172A"/>'
-    '<circle cx="55" cy="35" r="3" fill="#0F172A"/>'
-    '<circle cx="42" cy="34" r="1" fill="#FFFFFF"/>'
-    '<circle cx="56" cy="34" r="1" fill="#FFFFFF"/>'
-    '<path d="M45 41L51 41L48 44Z" fill="#FB7185"/>'
-    '<path d="M48 44C46 47 43 47 42 45M48 44C50 47 53 47 54 45" stroke="#1E293B" stroke-width="1.8" stroke-linecap="round"/>'
-    '<path d="M70 58C80 56 83 45 78 39" stroke="#64748B" stroke-width="5" stroke-linecap="round"/>'
+    '<svg width="42" height="42" viewBox="0 0 42 42" fill="none" xmlns="http://www.w3.org/2000/svg">'
+    '<rect width="42" height="42" rx="10" fill="#334155"/>'
+    '<path d="M13 18L11.5 11.5L17.5 15.2C19.6 14.5 22.4 14.5 24.5 15.2L30.5 11.5L29 18C30.3 19.8 31 22 31 24.2C31 28.8 26.5 31.5 21 31.5C15.5 31.5 11 28.8 11 24.2C11 22 11.7 19.8 13 18Z" fill="#FFFFFF"/>'
+    '<circle cx="17.5" cy="22.5" r="1.4" fill="#0F172A"/>'
+    '<circle cx="24.5" cy="22.5" r="1.4" fill="#0F172A"/>'
+    '<path d="M19.5 25.8H22.5L21 27.3L19.5 25.8Z" fill="#64748B"/>'
     "</svg>"
 )
-CAT_SVG_BIG = CAT_SVG_SMALL.replace('width="68" height="62"', 'width="108" height="98"')
+CAT_SVG_BIG = CAT_SVG_SMALL.replace('width="42" height="42"', 'width="64" height="64"')
 
 
 def get_greeting() -> str:
@@ -1468,10 +1437,10 @@ def get_greeting() -> str:
 
 def kpi_cards(items: list[tuple[str, str, str, str, str]], compact: bool = False) -> None:
     cards_html = []
-    for icon, label, value, foot, bg in items:
+    for icon, label, value, foot, _bg in items:
         cards_html.append(
             f'<div class="kpi-card">'
-            f'<div class="kpi-head"><span class="kpi-icon" style="--kpi-bg:{bg};">{icon}</span>{label}</div>'
+            f'<div class="kpi-head"><span class="kpi-icon">{icon}</span>{label}</div>'
             f'<div class="kpi-value">{value}</div>'
             f'<div class="kpi-foot">{foot}</div>'
             f"</div>"
@@ -1497,8 +1466,7 @@ def render_solar_bar(cfg: dict[str, Any], first_h: float | None, last_h: float |
         b_l, b_r = pct(first_h), pct(last_h)
         bird_seg = (
             f'<div class="solar-seg" style="left:{b_l:.2f}%;width:{max(1.5, b_r-b_l):.2f}%;'
-            f'background:linear-gradient(90deg,#16A34A,#0EA5E9);top:4px;bottom:4px;border-radius:999px;'
-            f'box-shadow:0 2px 8px rgba(22,163,74,0.35);"></div>'
+            f'background:#15803D;top:2px;bottom:2px;border-radius:999px;"></div>'
         )
         bird_text = f"Гости кормились с <b>{hours_to_hhmm(first_h)}</b> до <b>{hours_to_hhmm(last_h)}</b> ({int(round((last_h-first_h)*60))} мин)"
 
@@ -1583,13 +1551,13 @@ def get_status_badge(status: dict[str, Any], mode: str = "bird") -> tuple[str, s
         }
     else:
         badge_map = {
-            "bird_detected": ("Прямо сейчас на кормушке гость!", "pill-green"),
-            "visit_active": ("Птичка обедает на кормушке", "pill-green"),
-            "motion": ("Кто-то прилетел — смотрю...", "pill-amber"),
-            "idle": ("Камера на посту · Пока тихо", "pill-green"),
-            "sleeping": ("Станция спит до рассвета", "pill-gray"),
-            "stopped": ("Наблюдение на паузе", "pill-gray"),
-            "offline": ("Готово к первому запуску", "pill-gray"),
+            "bird_detected": ("Гость на кормушке", "pill-green"),
+            "visit_active": ("Птица на кормушке", "pill-green"),
+            "motion": ("Движение в кадре", "pill-amber"),
+            "idle": ("В эфире · тихо", "pill-green"),
+            "sleeping": ("Ожидание рассвета", "pill-gray"),
+            "stopped": ("На паузе", "pill-gray"),
+            "offline": ("Офлайн", "pill-gray"),
         }
     return badge_map.get(state, ("Неизвестно", "pill-gray"))
 
@@ -1599,27 +1567,19 @@ def render_hero(cfg: dict[str, Any], status: dict[str, Any], is_demo: bool, mode
     running = (not IS_PUBLIC_SERVER) and is_monitor_running()
     if mode == "cat":
         mascot = CAT_SVG_SMALL
-        kicker = f'{get_greeting()} · Раздел «Коты» · Полигон обучения ИИ'
+        kicker = "Режим «Коты» · Мониторинг"
         title = "Умная полка для котов"
         cat_names = ", ".join(cfg.get("custom_classes", {}).get("cat", ["Васька", "Мини", "Печенька"]))
-        sub = f"Следим за котами ({cat_names}): фиксируем визиты на полках, копим фото и учим нейросеть узнавать каждого по имени."
+        sub = f"Автоматическая фиксация визитов ({cat_names}) и распознавание питомцев."
     else:
         mascot = BIRD_SVG_SMALL
-        kicker = f'{get_greeting()} · {cfg["city"]} · Живое наблюдение'
-        title = "Умная кормушка за окном"
-        sub = "Живое наблюдение за зимующими птицами за окном: фиксируем прилёты, фото гостей и их суточные привычки."
-
-    flakes = (
-        '<span class="snow-flake" style="left:18%;animation-duration:8s;animation-delay:0s;">❄</span>'
-        '<span class="snow-flake" style="left:46%;animation-duration:10s;animation-delay:2s;">✦</span>'
-        '<span class="snow-flake" style="left:72%;animation-duration:7.5s;animation-delay:1s;">❄</span>'
-        '<span class="snow-flake" style="left:89%;animation-duration:9s;animation-delay:3.5s;">✦</span>'
-    )
+        kicker = f'{cfg["city"]} · Онлайн-наблюдение'
+        title = "Умная кормушка"
+        sub = "Автоматический учёт прилётов, определение видов и суточная активность зимующих птиц."
 
     if IS_PUBLIC_SERVER:
         html = (
             '<div class="hero-card">'
-            + flakes
             + '<div class="hero-left">'
             + f'<div class="hero-bird">{mascot}</div>'
             + "<div>"
@@ -1928,7 +1888,7 @@ def render_analytics_tab(visits_df: pd.DataFrame, weather_df: pd.DataFrame, cfg:
         return
 
     pt = plotly_theme_kwargs(dark)
-    grid_color = "rgba(148,163,184,0.16)" if dark else "#EFE8DA"
+    grid_color = "rgba(148,163,184,0.14)" if dark else "#E2E8F0"
 
     daily = build_daily_summary(visits_df, cfg, weather_df=weather_df)
     avg_start_off = daily["start_vs_sunrise_min"].mean()
@@ -2867,7 +2827,10 @@ def main() -> None:
     cfg = load_config()
     cur_mode = "bird" if IS_PUBLIC_SERVER else str(cfg.get("target_mode", "bird"))
     mode = "cat" if cur_mode == "cat" else "bird"
-    dark_mode = cfg.get("ui_theme", "light") == "dark"
+    if IS_PUBLIC_SERVER:
+        dark_mode = bool(st.session_state.get("public_dark_theme", False))
+    else:
+        dark_mode = cfg.get("ui_theme", "light") == "dark"
     auto_refresh = bool(cfg.get("auto_refresh", True))
     is_demo = False
     real_visits = cached_load_visits(mode)
@@ -2996,6 +2959,12 @@ def main() -> None:
 
         _sidebar_diary()
 
+        if IS_PUBLIC_SERVER:
+            st.divider()
+            st.toggle("🌙 Тёмная тема", key="public_dark_theme")
+
+    if IS_PUBLIC_SERVER:
+        dark_mode = bool(st.session_state.get("public_dark_theme", False))
     inject_theme_css(dark=dark_mode)
 
     if is_demo:

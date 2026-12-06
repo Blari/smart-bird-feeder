@@ -1,0 +1,15 @@
+# Home station dependencies (install CPU PyTorch first on Intel laptops):
+# uv pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision
+
+opencv-python
+ultralytics
+openvino
+streamlit
+pandas
+numpy
+plotly
+astral
+requests
+psutil
+pillow
+websockets

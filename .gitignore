@@ -1,0 +1,30 @@
+# Python / virtual environment
+.venv/
+__pycache__/
+*.py[cod]
+*.log
+
+# Secrets & private deployment credentials
+.ssh/
+.env
+.ingest.env
+.streamlit/secrets.toml
+
+# Local runtime data, SQLite databases, photos & user config
+data/birdfeeder.db
+data/birdfeeder.db-wal
+data/birdfeeder.db-shm
+data/config.json
+data/weather.csv
+data/live/
+data/visits/
+data/trainer/
+data/benchmark/
+
+# Heavy ML model weights & custom trained classifiers
+models/*.pt
+models/*.onnx
+models/*.xml
+models/*.bin
+models/*_openvino_model/
+models/custom_cls/

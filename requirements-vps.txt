@@ -1,0 +1,13 @@
+# Lightweight dependencies for the public read-only VPS dashboard & stream relay
+# (no PyTorch / Ultralytics / OpenVINO required on the server)
+
+streamlit
+pandas
+numpy
+plotly
+astral
+requests
+psutil
+opencv-python-headless
+pillow
+websockets

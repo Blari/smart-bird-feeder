@@ -779,19 +779,45 @@ def inject_theme_css(dark: bool) -> None:
         -webkit-font-smoothing: antialiased;
       }}
 
-      header[data-testid="stHeader"] {{ background: transparent !important; }}
+      header[data-testid="stHeader"] {{
+        background: transparent !important;
+        overflow: visible !important;
+        transform: none !important;
+        pointer-events: none !important;
+      }}
       .stAppDeployButton, [data-testid="stAppDeployButton"],
       [data-testid="stMainMenu"], #MainMenu, [data-testid="stDecoration"] {{ display: none !important; }}
       [data-testid="stExpandSidebarButton"], [data-testid="collapsedControl"] {{
+        position: fixed !important;
+        left: 0 !important;
+        top: 50% !important;
+        transform: translateY(-50%) !important;
+        z-index: 999995 !important;
+        margin: 0 !important;
+        padding: 0 !important;
         visibility: visible !important;
         opacity: 1 !important;
+        pointer-events: auto !important;
       }}
-      [data-testid="stExpandSidebarButton"] button {{
+      [data-testid="stExpandSidebarButton"] button,
+      [data-testid="collapsedControl"] button {{
+        width: 22px !important;
+        min-width: 22px !important;
+        height: 48px !important;
+        padding: 0 !important;
+        border-radius: 0 8px 8px 0 !important;
         background: {v['card_bg']} !important;
         border: 1px solid {v['sidebar_border']} !important;
-        border-radius: 8px !important;
-        box-shadow: 0 1px 3px {v['card_shadow']} !important;
-        color: {v['text_sub']} !important;
+        border-left: none !important;
+        box-shadow: 2px 1px 6px {v['card_shadow']} !important;
+        color: {v['text_muted']} !important;
+        transition: width 0.15s ease, color 0.15s ease, border-color 0.15s ease !important;
+      }}
+      [data-testid="stExpandSidebarButton"] button:hover,
+      [data-testid="collapsedControl"] button:hover {{
+        width: 26px !important;
+        color: {v['text_main']} !important;
+        border-color: {v['card_hover_border']} !important;
       }}
 
       .block-container {{
@@ -1241,12 +1267,12 @@ def inject_theme_css(dark: bool) -> None:
       /* ── Адаптивная мобильная вёрстка (телефоны и узкие экраны <= 768px) ── */
       @media (max-width: 768px) {{
         header[data-testid="stHeader"] {{
-          height: 2.85rem !important;
-          min-height: 2.85rem !important;
+          height: 0 !important;
+          min-height: 0 !important;
         }}
         .block-container,
         [data-testid="stMainBlockContainer"] {{
-          padding-top: 3.35rem !important;
+          padding-top: 0.75rem !important;
           padding-left: 0.65rem !important;
           padding-right: 0.65rem !important;
           padding-bottom: 1.5rem !important;

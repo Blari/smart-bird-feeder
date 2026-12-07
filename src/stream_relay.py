@@ -38,7 +38,7 @@ SYNC_PORT = int(os.environ.get("BIRD_SYNC_PORT", "18503"))
 WS_PORT = int(os.environ.get("BIRD_WS_PORT", "18504"))
 INGEST_TOKEN = os.environ.get("BIRD_INGEST_TOKEN", "").strip()
 
-ALLOWED_EXTS = {".csv", ".json", ".jpg", ".jpeg", ".png", ".txt"}
+ALLOWED_EXTS = {".csv", ".json", ".jpg", ".jpeg", ".png", ".webp", ".mp4", ".webm", ".txt"}
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 
 

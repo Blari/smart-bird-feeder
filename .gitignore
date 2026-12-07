@@ -18,6 +18,7 @@ data/config.json
 data/weather.csv
 data/live/
 data/visits/
+data/gallery/
 data/trainer/
 data/benchmark/
 

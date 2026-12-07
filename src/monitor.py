@@ -29,6 +29,8 @@ from ultralytics import YOLO
 
 from config import (
     BIRD_CLASS_ID,
+    CLIP_REQUEST_PATH,
+    GALLERY_DIR,
     LIVE_FRAME_PATH,
     LIVE_RAW_FRAME_PATH,
     LIVE_STATUS_PATH,
@@ -50,6 +52,7 @@ from config import (
 )
 from db import insert_visit as db_insert_visit, next_visit_id as db_next_visit_id
 from food_meter import append_food_log, compute_seed_profile_and_score, score_to_percent
+from species_guide import save_frames_as_mp4, species_to_slug
 from trainer import get_custom_model_paths, load_custom_model_meta, save_inbox_crop
 
 
@@ -428,6 +431,48 @@ def draw_overlay(
     return vis
 
 
+def _encode_clean_clip_frame(frame: np.ndarray, max_width: int = 960, quality: int = 78) -> bytes | None:
+    h, w = frame.shape[:2]
+    if w > max_width:
+        nh = max(2, int(round(h * (max_width / float(w)))) // 2 * 2)
+        small = cv2.resize(frame, (max_width, nh), interpolation=cv2.INTER_AREA)
+    else:
+        small = frame
+    ok, buf = cv2.imencode(".jpg", small, [int(cv2.IMWRITE_JPEG_QUALITY), quality])
+    return buf.tobytes() if ok else None
+
+
+def _spawn_clip_save(
+    ring_snapshot: list[tuple[float, bytes]],
+    slug: str,
+    seconds: int = 8,
+    max_clips: int = 8,
+) -> None:
+    if len(ring_snapshot) < 8:
+        return
+    t_end = ring_snapshot[-1][0]
+    cutoff = t_end - max(2.0, float(seconds))
+    selected = [(t, b) for (t, b) in ring_snapshot if t >= cutoff]
+    if len(selected) < 8:
+        selected = ring_snapshot[-min(len(ring_snapshot), 80):]
+    span = max(0.5, selected[-1][0] - selected[0][0])
+    fps = (len(selected) - 1) / span
+    jpegs = [b for _, b in selected]
+    safe_slug = slug if slug in ("great_tit", "blue_tit", "nuthatch", "sparrow", "bullfinch") else "great_tit"
+    out_dir = GALLERY_DIR / safe_slug / "videos"
+    out_path = out_dir / f"clip_{datetime.now():%Y%m%d_%H%M%S}.mp4"
+
+    def _worker() -> None:
+        ok, msg = save_frames_as_mp4(jpegs, out_path, fps=fps, max_width=960)
+        print(f"[CLIP:{safe_slug}] {msg}", flush=True)
+        if ok and out_dir.exists():
+            clips = sorted([p for p in out_dir.iterdir() if p.is_file() and p.suffix.lower() == ".mp4"])
+            for old in clips[:-max_clips]:
+                old.unlink(missing_ok=True)
+
+    threading.Thread(target=_worker, daemon=True).start()
+
+
 def finalize_visit(
     visit: ActiveVisit,
     visit_id: int,
@@ -742,6 +787,9 @@ def main() -> None:
     last_crop_save = 0.0
     last_food_sample = 0.0
     last_food_log = 0.0
+    clip_ring: deque[tuple[float, bytes]] = deque(maxlen=140)
+    auto_clip_done: dict[str, str] = {}
+    last_clip_check = 0.0
     food_window: deque[float] = deque(maxlen=9)
     food_pct_now: float | None = None
     food_raw_now: float | None = None
@@ -846,6 +894,17 @@ def main() -> None:
                     if finalize_visit(active_visit, visit_id, roi_px, int(cfg["min_confirm_frames"]), target_label, mode=target_mode):
                         visit_id += 1
                         today_visits += 1
+                        if target_mode == "bird":
+                            top_sp = max(active_visit.species_votes, key=active_visit.species_votes.get) if active_visit.species_votes else ""
+                            sp_slug = species_to_slug(top_sp)
+                            v_dur = (active_visit.last_seen_dt - active_visit.start_dt).total_seconds()
+                            sp_vdir = GALLERY_DIR / sp_slug / "videos"
+                            has_any_clip = sp_vdir.exists() and any(sp_vdir.glob("*.mp4"))
+                            is_rare = sp_slug in ("blue_tit", "nuthatch", "sparrow", "bullfinch")
+                            if (is_rare or (sp_slug == "great_tit" and not has_any_clip)) and v_dur >= 3.0 and active_visit.max_conf >= 0.65:
+                                if auto_clip_done.get(sp_slug) != today_str:
+                                    _spawn_clip_save(list(clip_ring), sp_slug, seconds=8)
+                                    auto_clip_done[sp_slug] = today_str
                     active_visit = None
 
             skip_pct = 100.0 * (1.0 - yolo_calls / max(1, total_frames))
@@ -912,6 +971,25 @@ def main() -> None:
 
             # Каждый кадр мгновенно уходит в плавный MJPEG-поток (без записи на диск)
             stream_hub.publish(annotated, quality=80)
+
+            # Кольцевой буфер чистых кадров (последние ~10–12 сек) для 8-сек MP4-клипов в «Наши гости»
+            if target_mode == "bird":
+                clean_jpg = _encode_clean_clip_frame(frame, max_width=960, quality=78)
+                if clean_jpg is not None:
+                    clip_ring.append((time.perf_counter(), clean_jpg))
+                now_c = time.perf_counter()
+                if now_c - last_clip_check >= 0.4:
+                    last_clip_check = now_c
+                    if CLIP_REQUEST_PATH.exists():
+                        try:
+                            req = json.loads(CLIP_REQUEST_PATH.read_text(encoding="utf-8"))
+                            CLIP_REQUEST_PATH.unlink(missing_ok=True)
+                            req_slug = str(req.get("slug") or "great_tit")
+                            req_sec = int(req.get("seconds") or 8)
+                            _spawn_clip_save(list(clip_ring), req_slug, seconds=req_sec)
+                        except Exception as exc:
+                            print(f"[CLIP] Ошибка чтения запроса: {exc}", flush=True)
+                            CLIP_REQUEST_PATH.unlink(missing_ok=True)
 
             if time.perf_counter() - last_live_write >= 1.5 or target_dets:
                 atomic_write_jpg(LIVE_FRAME_PATH, annotated)

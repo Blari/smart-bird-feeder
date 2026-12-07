@@ -92,6 +92,23 @@ def _compress_for_web(raw_jpg: bytes) -> bytes:
     return raw_jpg
 
 
+def _collect_gallery_files() -> list[str]:
+    gallery_root = DATA_DIR / "gallery"
+    if not gallery_root.exists():
+        return []
+    allowed = {".jpg", ".jpeg", ".png", ".webp", ".mp4", ".webm"}
+    rels: list[str] = []
+    for p in sorted(gallery_root.rglob("*")):
+        if not p.is_file():
+            continue
+        if p.name.endswith(".tmp") or p.name.endswith("_tmp.mp4"):
+            continue
+        if p.suffix.lower() not in allowed:
+            continue
+        rels.append(p.relative_to(DATA_DIR).as_posix())
+    return rels
+
+
 def _collect_recent_photos(max_photos: int = 36) -> list[str]:
     photos_root = DATA_DIR / "visits" / "bird" / "photos"
     if not photos_root.exists():
@@ -229,8 +246,8 @@ def _sync_once(
         sent_sigs[rel] = sig
         uploaded += 1
 
-    recent_photos = _collect_recent_photos(max_photos=36)
-    unchecked = [rel for rel in recent_photos if rel not in checked_photos]
+    media_rels = _collect_recent_photos(max_photos=36) + _collect_gallery_files()
+    unchecked = [rel for rel in media_rels if rel not in checked_photos]
     if unchecked:
         r_chk = session.post(f"{INGEST_BASE}/check", json=unchecked, timeout=15)
         r_chk.raise_for_status()
@@ -247,7 +264,7 @@ def _sync_once(
                 raw = p.read_bytes()
             except Exception:
                 continue
-            r_up = session.post(f"{INGEST_BASE}/sync", params={"path": rel}, data=raw, timeout=25)
+            r_up = session.post(f"{INGEST_BASE}/sync", params={"path": rel}, data=raw, timeout=45)
             r_up.raise_for_status()
             checked_photos.add(rel)
             uploaded += 1

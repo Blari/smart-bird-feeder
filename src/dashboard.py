@@ -11,6 +11,7 @@ import base64
 import json
 import os
 from datetime import date, datetime
+from pathlib import Path
 from typing import Any
 
 import cv2
@@ -59,6 +60,15 @@ from controller import (
     stop_monitor,
 )
 from food_meter import load_food_log, measure_food_level, render_tray_preview
+from species_guide import (
+    SPECIES_CATALOG,
+    VIDEO_EXTS,
+    delete_gallery_media,
+    get_species_media,
+    request_clip_capture,
+    save_gallery_media,
+    species_to_slug,
+)
 from trainer import (
     get_dataset_stats,
     label_inbox_crop,
@@ -88,6 +98,35 @@ def cached_load_weather() -> pd.DataFrame:
 @st.cache_data(ttl=10, show_spinner=False)
 def cached_load_food_log() -> pd.DataFrame:
     return load_food_log()
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def _load_gallery_thumb(path_str: str, mtime_ns: int) -> bytes | None:
+    """Готовит аккуратную 4:3 миниатюру фото для галереи «Наши гости» (с лёгким смещением вверх, чтобы голова птицы всегда была в кадре)."""
+    try:
+        raw = Path(path_str).read_bytes()
+        arr = np.frombuffer(raw, dtype=np.uint8)
+        img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        if img is None:
+            return None
+        h, w = img.shape[:2]
+        target_ratio = 4.0 / 3.0
+        cur_ratio = w / max(1.0, float(h))
+        if cur_ratio > target_ratio:
+            new_w = int(round(h * target_ratio))
+            x0 = max(0, (w - new_w) // 2)
+            crop = img[:, x0 : x0 + new_w]
+        else:
+            new_h = int(round(w / target_ratio))
+            y0 = max(0, int(round((h - new_h) * 0.35)))
+            crop = img[y0 : y0 + new_h, :]
+        ch, cw = crop.shape[:2]
+        if cw > 720:
+            crop = cv2.resize(crop, (720, int(round(ch * 720.0 / cw))), interpolation=cv2.INTER_AREA)
+        ok, enc = cv2.imencode(".jpg", crop, [int(cv2.IMWRITE_JPEG_QUALITY), 86])
+        return enc.tobytes() if ok else None
+    except Exception:
+        return None
 
 st.set_page_config(
     page_title="Умная кормушка за окном",
@@ -1188,6 +1227,84 @@ def inject_theme_css(dark: bool) -> None:
         color: {v['text_sub']};
       }}
 
+      .sp-header {{
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 12px;
+      }}
+      .sp-title {{
+        font-size: 1.24rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: {v['text_main']};
+        line-height: 1.2;
+      }}
+      .sp-sub {{
+        font-size: 0.83rem;
+        color: {v['text_muted']};
+        margin-top: 2px;
+      }}
+      .sp-sub em {{
+        font-style: italic;
+      }}
+      .sp-badge {{
+        display: inline-flex;
+        align-items: center;
+        padding: 4px 11px;
+        border-radius: 999px;
+        font-size: 0.76rem;
+        font-weight: 600;
+        background: {v['pill_green_bg']};
+        color: {v['pill_green_text']};
+        border: 1px solid {v['pill_green_border']};
+        white-space: nowrap;
+      }}
+      .sp-stats-grid {{
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+        margin: 0 0 14px 0;
+      }}
+      .sp-stat {{
+        background: {v['step_bg']};
+        border: 1px solid {v['card_border']};
+        border-radius: 9px;
+        padding: 9px 11px;
+      }}
+      .sp-stat-lbl {{
+        font-size: 0.69rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: {v['text_muted']};
+      }}
+      .sp-stat-val {{
+        font-size: 1.12rem;
+        font-weight: 700;
+        color: {v['text_main']};
+        font-variant-numeric: tabular-nums;
+        margin-top: 2px;
+        line-height: 1.2;
+      }}
+      .sp-facts {{
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-bottom: 12px;
+      }}
+      .sp-fact-item {{
+        font-size: 0.89rem;
+        line-height: 1.5;
+        color: {v['text_sub']};
+      }}
+      .sp-fact-k {{
+        font-weight: 700;
+        color: {v['text_main']};
+      }}
+
       .visit-card {{
         background: {v['card_bg']};
         border: 1px solid {v['card_border']};
@@ -1339,6 +1456,9 @@ def inject_theme_css(dark: bool) -> None:
         }}
 
         /* Компактная мобильная панель метрик прямо под видео */
+        .sp-stats-grid {{
+          grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        }}
         .mobile-kpi-strip {{
           display: grid !important;
           grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1788,6 +1908,20 @@ def render_live_panel(auto_refresh: bool, cfg: dict[str, Any], visits_df: pd.Dat
         if vc2.button("⛶ Крупно", width="stretch", key="open_big_cam"):
             open_fullscreen_stream_dialog(stream_base_url, fps_now)
         vc3.link_button("↗ В отд. вкладке", stream_base_url, width="stretch")
+        if (not IS_PUBLIC_SERVER) and (not is_cat):
+            cc1, cc2, cc3 = st.columns([2.4, 1.2, 1.4], vertical_alignment="center")
+            cc1.caption("🎬 Увидели классный момент? Сохраните последние 8 секунд эфира в «Наши гости»:")
+            sp_keys = [item["key"] for item in SPECIES_CATALOG]
+            sel_clip_sp = cc2.selectbox(
+                "Вид для клипа",
+                sp_keys,
+                index=0,
+                label_visibility="collapsed",
+                key="live_clip_species",
+            )
+            if cc3.button("🎬 Сохранить клип (8 сек)", width="stretch", key="btn_save_live_clip"):
+                request_clip_capture(species_to_slug(sel_clip_sp), seconds=8)
+                st.toast(f"Сохраняю 8-сек видеоклип для «{sel_clip_sp}» — скоро появится в «Наши гости»!", icon="🎬")
     else:
         frame_bytes = None
         if LIVE_FRAME_PATH.exists():
@@ -1911,6 +2045,143 @@ def render_live_panel(auto_refresh: bool, cfg: dict[str, Any], visits_df: pd.Dat
                         st.markdown(card, unsafe_allow_html=True)
 
     _live_feed_gallery()
+
+
+def _format_clip_caption(path: Path) -> str:
+    stem = path.stem
+    parts = stem.split("_")
+    if len(parts) >= 3 and len(parts[-2]) == 8 and len(parts[-1]) == 6 and parts[-2].isdigit() and parts[-1].isdigit():
+        d, t = parts[-2], parts[-1]
+        return f"Клип от {d[6:8]}.{d[4:6]} · {t[0:2]}:{t[2:4]}"
+    return stem.replace("_", " ")
+
+
+def render_guests_tab(visits_df: pd.DataFrame, cfg: dict[str, Any]) -> None:
+    today_iso = date.today().isoformat()
+    has_species_col = (not visits_df.empty) and ("species" in visits_df.columns)
+
+    visible_species: list[tuple[dict[str, Any], pd.DataFrame, list[Path], list[Path]]] = []
+    total_photos_all = 0
+    total_videos_all = 0
+    for item in SPECIES_CATALOG:
+        sp_df = visits_df[visits_df["species"] == item["key"]] if has_species_col else pd.DataFrame()
+        photos, videos = get_species_media(item["slug"])
+        if item.get("always_show") or (not sp_df.empty) or photos or videos:
+            visible_species.append((item, sp_df, photos, videos))
+            total_photos_all += len(photos)
+            total_videos_all += len(videos)
+
+    intro = (
+        '<div class="story-card">'
+        f'<b>🐦 Пернатые гости нашей кормушки ({cfg.get("city", "Смолевичи")}):</b> '
+        f'сейчас в справочнике <b>{len(visible_species)}</b> вида, <b>{total_photos_all}</b> реальных фото '
+        f'и <b>{total_videos_all}</b> коротких видео с нашей камеры. '
+        'Статистика прилётов подтягивается из журнала в реальном времени.'
+        "</div>"
+    )
+    st.markdown(intro, unsafe_allow_html=True)
+
+    for item, sp_df, photos, videos in visible_species:
+        slug = item["slug"]
+        total_sp = len(sp_df)
+        today_sp = int((sp_df["date"] == today_iso).sum()) if total_sp > 0 else 0
+        avg_dur = f"{float(sp_df['duration_sec'].mean()):.0f} с" if total_sp > 0 else "—"
+        fav_hour = f"{int(sp_df['start_hour'].astype(int).mode().iloc[0]):02d}:00" if total_sp > 0 else "—"
+        total_label = f"{total_sp:,}".replace(",", " ") if total_sp > 0 else ("по фото" if photos else "0")
+
+        with st.container(border=True):
+            hdr_html = (
+                '<div class="sp-header">'
+                "<div>"
+                f'<div class="sp-title">{item["title"]}</div>'
+                f'<div class="sp-sub"><em>{item["latin"]}</em> · по-белорусски: {item["bel"]}</div>'
+                "</div>"
+                f'<span class="sp-badge">{item["badge"]}</span>'
+                "</div>"
+            )
+            st.markdown(hdr_html, unsafe_allow_html=True)
+
+            stats_html = (
+                '<div class="sp-stats-grid">'
+                f'<div class="sp-stat"><div class="sp-stat-lbl">Всего прилётов</div><div class="sp-stat-val">{total_label}</div></div>'
+                f'<div class="sp-stat"><div class="sp-stat-lbl">Сегодня</div><div class="sp-stat-val">{today_sp}</div></div>'
+                f'<div class="sp-stat"><div class="sp-stat-lbl">Любимый час</div><div class="sp-stat-val">{fav_hour}</div></div>'
+                f'<div class="sp-stat"><div class="sp-stat-lbl">Средний визит</div><div class="sp-stat-val">{avg_dur}</div></div>'
+                "</div>"
+            )
+            st.markdown(stats_html, unsafe_allow_html=True)
+
+            facts_html = (
+                '<div class="sp-facts">'
+                f'<div class="sp-fact-item"><span class="sp-fact-k">Как отличить:</span> {item["looks"]}</div>'
+                f'<div class="sp-fact-item"><span class="sp-fact-k">Чем питается:</span> {item["diet"]}</div>'
+                f'<div class="sp-fact-item"><span class="sp-fact-k">Интересный факт:</span> {item["fact"]}</div>'
+                "</div>"
+            )
+            st.markdown(facts_html, unsafe_allow_html=True)
+
+            if photos:
+                st.caption(f"📸 Наши фото с кормушки ({len(photos)})")
+                show_photos = photos[:6]
+                for row_i in range(0, len(show_photos), 3):
+                    p_cols = st.columns(3, gap="small")
+                    for col, p_path in zip(p_cols, show_photos[row_i : row_i + 3]):
+                        with col:
+                            thumb = _load_gallery_thumb(str(p_path), p_path.stat().st_mtime_ns)
+                            if thumb is not None:
+                                st.image(thumb, width="stretch")
+                            else:
+                                st.image(str(p_path), width="stretch")
+            else:
+                st.caption("📸 Фото этого вида пока нет — появятся, как только гость заглянет в кадр.")
+
+            if videos:
+                st.caption(f"🎬 Короткие видео с кормушки ({len(videos)})")
+                show_videos = videos[:4]
+                v_cols = st.columns(min(len(show_videos), 2), gap="medium")
+                for idx_v, v_path in enumerate(show_videos):
+                    with v_cols[idx_v % len(v_cols)]:
+                        st.video(str(v_path))
+                        st.caption(_format_clip_caption(v_path))
+            else:
+                if IS_PUBLIC_SERVER:
+                    st.caption("🎬 Короткие видео появятся здесь автоматически после следующих прилётов.")
+                else:
+                    st.caption("🎬 Видеоклипов пока нет — нажмите «🎬 Сохранить клип (8 сек)» под эфиром или дождитесь автозаписи.")
+
+            if not IS_PUBLIC_SERVER:
+                with st.expander("📁 Добавить или убрать фото и видео", expanded=False):
+                    up_files = st.file_uploader(
+                        "Загрузить свои фото (JPG/PNG) или короткие видео (MP4)",
+                        type=["jpg", "jpeg", "png", "webp", "mp4", "webm"],
+                        accept_multiple_files=True,
+                        key=f"guest_up_{slug}",
+                    )
+                    if up_files and st.button("Сохранить в галерею", key=f"guest_save_{slug}", type="primary"):
+                        saved_cnt = 0
+                        for f in up_files:
+                            ext = Path(f.name).suffix.lower()
+                            kind = "videos" if ext in VIDEO_EXTS else "photos"
+                            stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+                            safe_stem = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in Path(f.name).stem)[:32] or "media"
+                            save_gallery_media(slug, f"{stamp}_{safe_stem}{ext}", f.getvalue(), kind=kind)
+                            saved_cnt += 1
+                        st.toast(f"Добавлено файлов: {saved_cnt}", icon="✅")
+                        st.rerun()
+
+                    all_media = photos + videos
+                    if all_media:
+                        del_choice = st.selectbox(
+                            "Удалить файл из карточки",
+                            ["— выберите файл —"] + [p.name for p in all_media],
+                            key=f"guest_del_sel_{slug}",
+                        )
+                        if del_choice != "— выберите файл —" and st.button("🗑️ Удалить выбранный", key=f"guest_del_btn_{slug}"):
+                            for p in all_media:
+                                if p.name == del_choice:
+                                    delete_gallery_media(p)
+                                    st.toast(f"Удалено: {del_choice}", icon="🗑️")
+                                    st.rerun()
 
 
 def render_analytics_tab(visits_df: pd.DataFrame, weather_df: pd.DataFrame, cfg: dict[str, Any], is_demo: bool, dark: bool) -> None:
@@ -3055,9 +3326,10 @@ def main() -> None:
     render_hero(cfg, read_live_status(), is_demo=is_demo, mode=mode)
 
     if IS_PUBLIC_SERVER:
-        tab1, tab2, tab3, tab4 = st.tabs(
+        tab1, tab_guests, tab2, tab3, tab4 = st.tabs(
             [
                 "🏡 Кормушка сейчас",
+                "🐦 Наши гости",
                 "☀️ Ритмы и выводы",
                 "⚡ Как работает ИИ",
                 "📋 Журнал наблюдений",
@@ -3065,6 +3337,8 @@ def main() -> None:
         )
         with tab1:
             render_live_panel(auto_refresh=auto_refresh, cfg=cfg, visits_df=visits_df, is_demo=is_demo, mode=mode)
+        with tab_guests:
+            render_guests_tab(visits_df, cfg)
         with tab2:
             render_analytics_tab(visits_df, weather_df, cfg, is_demo=is_demo, dark=dark_mode)
         with tab3:
@@ -3073,26 +3347,42 @@ def main() -> None:
             render_log_and_settings_tab(visits_df, cfg, is_demo=is_demo, mode=mode)
         return
 
-    tab_titles = (
+    if mode == "cat":
+        tab1, tab2, tab3, tab4, tab5 = st.tabs(
+            [
+                "🐾 Полка сейчас",
+                "📊 Активность котов",
+                "🎓 Обучить ИИ",
+                "⚡ Как работает ИИ",
+                "⚙️ Настройки и журнал",
+            ]
+        )
+        with tab1:
+            render_live_panel(auto_refresh=auto_refresh, cfg=cfg, visits_df=visits_df, is_demo=is_demo, mode=mode)
+        with tab2:
+            render_analytics_tab(visits_df, weather_df, cfg, is_demo=is_demo, dark=dark_mode)
+        with tab3:
+            render_trainer_tab(cfg)
+        with tab4:
+            render_benchmark_tab(dark=dark_mode)
+        with tab5:
+            render_log_and_settings_tab(visits_df, cfg, is_demo=is_demo, mode=mode)
+        return
+
+    tab1, tab_guests, tab2, tab3, tab4, tab5 = st.tabs(
         [
-            "🐾 Полка сейчас",
-            "📊 Активность котов",
-            "🎓 Обучить ИИ",
-            "⚡ Как работает ИИ",
-            "⚙️ Настройки и журнал",
-        ]
-        if mode == "cat"
-        else [
             "🏡 Кормушка сейчас",
+            "🐦 Наши гости",
             "☀️ Ритмы и выводы",
             "🎓 Обучить ИИ",
             "⚡ Как работает ИИ",
             "⚙️ Настройки и журнал",
         ]
     )
-    tab1, tab2, tab3, tab4, tab5 = st.tabs(tab_titles)
     with tab1:
         render_live_panel(auto_refresh=auto_refresh, cfg=cfg, visits_df=visits_df, is_demo=is_demo, mode=mode)
+    with tab_guests:
+        render_guests_tab(visits_df, cfg)
     with tab2:
         render_analytics_tab(visits_df, weather_df, cfg, is_demo=is_demo, dark=dark_mode)
     with tab3:

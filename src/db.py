@@ -15,8 +15,9 @@ from __future__ import annotations
 
 import csv
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 import pandas as pd
 
@@ -65,6 +66,9 @@ CREATE TABLE IF NOT EXISTS weather (
 """
 
 
+_INITIALIZED_DBS: set[str] = set()
+
+
 def get_conn(db_path: Path = DB_PATH) -> sqlite3.Connection:
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(db_path), timeout=10.0)
@@ -75,9 +79,27 @@ def get_conn(db_path: Path = DB_PATH) -> sqlite3.Connection:
     return conn
 
 
+@contextmanager
+def db_session(db_path: Path = DB_PATH) -> Iterator[sqlite3.Connection]:
+    """Гарантирует commit/rollback и обязательное закрытие файлового дескриптора SQLite."""
+    conn = get_conn(db_path)
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
 def init_db(db_path: Path = DB_PATH) -> None:
-    with get_conn(db_path) as conn:
+    key = str(db_path.resolve())
+    if key in _INITIALIZED_DBS and db_path.exists():
+        return
+    with db_session(db_path) as conn:
         conn.executescript(_SCHEMA_SQL)
+    _INITIALIZED_DBS.add(key)
 
 
 def _time_to_hours(t_str: str) -> float:
@@ -95,7 +117,7 @@ def _time_to_hours(t_str: str) -> float:
 
 def get_max_visit_id(mode: str = "bird", db_path: Path = DB_PATH) -> int:
     init_db(db_path)
-    with get_conn(db_path) as conn:
+    with db_session(db_path) as conn:
         row = conn.execute("SELECT COALESCE(MAX(visit_id), 0) AS mx FROM visits WHERE mode = ?", (mode,)).fetchone()
         return int(row["mx"]) if row else 0
 
@@ -128,7 +150,7 @@ def upsert_visits_batch(mode: str, rows: list[dict[str, Any]], db_path: Path = D
         )
         for r in rows
     ]
-    with get_conn(db_path) as conn:
+    with db_session(db_path) as conn:
         conn.executemany(
             """
             INSERT OR REPLACE INTO visits (
@@ -143,7 +165,7 @@ def upsert_visits_batch(mode: str, rows: list[dict[str, Any]], db_path: Path = D
 
 def fetch_visits_df(mode: str = "bird", db_path: Path = DB_PATH) -> pd.DataFrame:
     init_db(db_path)
-    with get_conn(db_path) as conn:
+    with db_session(db_path) as conn:
         rows = conn.execute(
             """
             SELECT visit_id, date, start_time, end_time, duration_sec,
@@ -171,7 +193,7 @@ def fetch_visits_df(mode: str = "bird", db_path: Path = DB_PATH) -> pd.DataFrame
 
 def fetch_visits_after(mode: str, after_id: int, limit: int = 500, db_path: Path = DB_PATH) -> list[dict[str, Any]]:
     init_db(db_path)
-    with get_conn(db_path) as conn:
+    with db_session(db_path) as conn:
         rows = conn.execute(
             """
             SELECT mode, visit_id, date, start_time, end_time, duration_sec,
@@ -188,7 +210,7 @@ def fetch_visits_after(mode: str, after_id: int, limit: int = 500, db_path: Path
 
 def clear_visits(mode: str = "bird", db_path: Path = DB_PATH) -> None:
     init_db(db_path)
-    with get_conn(db_path) as conn:
+    with db_session(db_path) as conn:
         conn.execute("DELETE FROM visits WHERE mode = ?", (mode,))
 
 
@@ -214,7 +236,7 @@ def upsert_food_batch(rows: list[dict[str, Any]], db_path: Path = DB_PATH) -> in
         )
         for r in rows
     ]
-    with get_conn(db_path) as conn:
+    with db_session(db_path) as conn:
         conn.executemany(
             """
             INSERT OR REPLACE INTO food_log (
@@ -228,14 +250,14 @@ def upsert_food_batch(rows: list[dict[str, Any]], db_path: Path = DB_PATH) -> in
 
 def get_max_food_ts(db_path: Path = DB_PATH) -> str:
     init_db(db_path)
-    with get_conn(db_path) as conn:
+    with db_session(db_path) as conn:
         row = conn.execute("SELECT COALESCE(MAX(timestamp), '') AS mx FROM food_log").fetchone()
         return str(row["mx"]) if row else ""
 
 
 def fetch_food_after(after_ts: str, limit: int = 500, db_path: Path = DB_PATH) -> list[dict[str, Any]]:
     init_db(db_path)
-    with get_conn(db_path) as conn:
+    with db_session(db_path) as conn:
         rows = conn.execute(
             """
             SELECT timestamp, date, hour, food_pct, raw_score, brightness
@@ -251,7 +273,7 @@ def fetch_food_after(after_ts: str, limit: int = 500, db_path: Path = DB_PATH) -
 
 def fetch_food_df(db_path: Path = DB_PATH) -> pd.DataFrame:
     init_db(db_path)
-    with get_conn(db_path) as conn:
+    with db_session(db_path) as conn:
         rows = conn.execute(
             "SELECT timestamp, date, hour, food_pct, raw_score, brightness FROM food_log ORDER BY timestamp ASC"
         ).fetchall()
@@ -287,7 +309,7 @@ def upsert_weather_rows(rows: list[dict[str, Any]], db_path: Path = DB_PATH) -> 
                 _f(r.get("sunshine_hr")),
             )
         )
-    with get_conn(db_path) as conn:
+    with db_session(db_path) as conn:
         conn.executemany(
             """
             INSERT OR REPLACE INTO weather (
@@ -301,7 +323,7 @@ def upsert_weather_rows(rows: list[dict[str, Any]], db_path: Path = DB_PATH) -> 
 
 def fetch_weather_df(db_path: Path = DB_PATH) -> pd.DataFrame:
     init_db(db_path)
-    with get_conn(db_path) as conn:
+    with db_session(db_path) as conn:
         rows = conn.execute(
             "SELECT date, temp_min, temp_max, temp_mean, precip_mm, sunshine_hr FROM weather ORDER BY date ASC"
         ).fetchall()
@@ -314,7 +336,7 @@ def fetch_weather_df(db_path: Path = DB_PATH) -> pd.DataFrame:
 
 def fetch_all_weather_dicts(db_path: Path = DB_PATH) -> list[dict[str, Any]]:
     init_db(db_path)
-    with get_conn(db_path) as conn:
+    with db_session(db_path) as conn:
         rows = conn.execute(
             "SELECT date, temp_min, temp_max, temp_mean, precip_mm, sunshine_hr FROM weather ORDER BY date ASC"
         ).fetchall()

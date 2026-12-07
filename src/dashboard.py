@@ -2951,8 +2951,7 @@ def main() -> None:
                     pk_h = int(d_df["start_hour"].astype(int).mode().iloc[0])
                     pk_str = f"{pk_h:02d}:00–{pk_h+1:02d}:00"
 
-            status_is_today = str(status.get("updated_at", "")).startswith(today_iso)
-            visits_val = str(cnt) if cnt > 0 else (str(status.get("today_visits", 0)) if status_is_today else "0")
+            visits_val = str(cnt)
             if mode == "cat":
                 kpi_cards(
                     [

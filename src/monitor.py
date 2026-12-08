@@ -447,14 +447,15 @@ def _spawn_clip_save(
     slug: str,
     seconds: int = 8,
     max_clips: int = 8,
+    end_offset_sec: float = 0.0,
 ) -> None:
     if len(ring_snapshot) < 8:
         return
-    t_end = ring_snapshot[-1][0]
+    t_end = ring_snapshot[-1][0] - max(0.0, float(end_offset_sec))
     cutoff = t_end - max(2.0, float(seconds))
-    selected = [(t, b) for (t, b) in ring_snapshot if t >= cutoff]
+    selected = [(t, b) for (t, b) in ring_snapshot if cutoff <= t <= t_end]
     if len(selected) < 8:
-        selected = ring_snapshot[-min(len(ring_snapshot), 80):]
+        return
     span = max(0.5, selected[-1][0] - selected[0][0])
     fps = (len(selected) - 1) / span
     jpegs = [b for _, b in selected]
@@ -787,7 +788,7 @@ def main() -> None:
     last_crop_save = 0.0
     last_food_sample = 0.0
     last_food_log = 0.0
-    clip_ring: deque[tuple[float, bytes]] = deque(maxlen=140)
+    clip_ring: deque[tuple[float, bytes]] = deque(maxlen=240)
     auto_clip_done: dict[str, str] = {}
     last_clip_check = 0.0
     food_window: deque[float] = deque(maxlen=9)
@@ -896,14 +897,28 @@ def main() -> None:
                         today_visits += 1
                         if target_mode == "bird":
                             top_sp = max(active_visit.species_votes, key=active_visit.species_votes.get) if active_visit.species_votes else ""
+                            total_votes = sum(active_visit.species_votes.values())
+                            top_votes = active_visit.species_votes.get(top_sp, 0) if top_sp else 0
+                            purity = (top_votes / total_votes) if total_votes > 0 else 0.0
                             sp_slug = species_to_slug(top_sp)
                             v_dur = (active_visit.last_seen_dt - active_visit.start_dt).total_seconds()
                             sp_vdir = GALLERY_DIR / sp_slug / "videos"
                             has_any_clip = sp_vdir.exists() and any(sp_vdir.glob("*.mp4"))
                             is_rare = sp_slug in ("blue_tit", "nuthatch", "sparrow", "bullfinch")
-                            if (is_rare or (sp_slug == "great_tit" and not has_any_clip)) and v_dur >= 3.0 and active_visit.max_conf >= 0.65:
+                            if (
+                                (is_rare or (sp_slug == "great_tit" and not has_any_clip))
+                                and v_dur >= 4.0
+                                and active_visit.max_conf >= 0.70
+                                and top_votes >= 3
+                                and purity >= 0.75
+                            ):
                                 if auto_clip_done.get(sp_slug) != today_str:
-                                    _spawn_clip_save(list(clip_ring), sp_slug, seconds=8)
+                                    _spawn_clip_save(
+                                        list(clip_ring),
+                                        sp_slug,
+                                        seconds=8,
+                                        end_offset_sec=max(0.0, gap - 1.0),
+                                    )
                                     auto_clip_done[sp_slug] = today_str
                     active_visit = None
 

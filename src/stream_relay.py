@@ -49,9 +49,16 @@ class StreamHub:
         self._seq: int = 0
         self._last_live_ts: float = 0.0
         self._viewers: int = 0
+        self._client_sid: str = ""
+        self._client_seq: int = -1
 
-    def publish_live(self, jpg: bytes) -> None:
+    def publish_live(self, jpg: bytes, client_sid: str = "", client_seq: int | None = None) -> None:
         with self._cond:
+            if client_sid and client_seq is not None:
+                if client_sid == self._client_sid and client_seq <= self._client_seq:
+                    return
+                self._client_sid = client_sid
+                self._client_seq = client_seq
             self._frame = jpg
             self._seq += 1
             self._last_live_ts = time.time()
@@ -210,7 +217,11 @@ def make_ingest_handler(hub: StreamHub):
 
             if parsed.path in ("/frame", "/birds-ingest/frame"):
                 if len(body) > 512 and body[:2] == b"\xff\xd8":
-                    hub.publish_live(body)
+                    qs = urllib.parse.parse_qs(parsed.query)
+                    sid = (qs.get("sid") or [""])[0]
+                    cseq_raw = (qs.get("seq") or [""])[0]
+                    cseq = int(cseq_raw) if cseq_raw.isdigit() else None
+                    hub.publish_live(body, client_sid=sid, client_seq=cseq)
                     self._send_json(200, {"ok": True})
                 else:
                     self._send_json(400, {"ok": False, "error": "bad_jpeg"})
@@ -289,8 +300,13 @@ def _run_ws_server(hub: StreamHub) -> None:
         except Exception:
             pass
 
-    with ws_serve(_handler, "127.0.0.1", WS_PORT, max_size=4 * 1024 * 1024) as server:
-        server.serve_forever()
+    while True:
+        try:
+            with ws_serve(_handler, "127.0.0.1", WS_PORT, max_size=4 * 1024 * 1024) as server:
+                server.serve_forever()
+        except Exception as exc:
+            print(f"[WARN] WS server error ({exc}), restarting in 1s...", flush=True)
+            time.sleep(1.0)
 
 
 def main() -> None:

@@ -124,62 +124,142 @@ def _collect_recent_photos(max_photos: int = 36) -> list[str]:
     return rels
 
 
+def _http_frame_sender_worker(
+    token: str,
+    sid: str,
+    stop_ev: threading.Event,
+    state: dict[str, Any],
+    frame_cond: threading.Condition,
+    frame_slot: dict[str, Any],
+) -> None:
+    """Отправляет свежие кадры через HTTP/1.1 Keep-Alive POST /birds-ingest/frame (запасной канал при блокировке WS)."""
+    sess = requests.Session()
+    sess.headers.update({"Authorization": f"Bearer {token}", "Content-Type": "image/jpeg"})
+    frame_url = f"{INGEST_BASE}/frame"
+    while not stop_ev.is_set():
+        with frame_cond:
+            while not stop_ev.is_set() and frame_slot["pending_jpg"] is None:
+                frame_cond.wait(timeout=0.5)
+            if stop_ev.is_set():
+                break
+            jpg = frame_slot["pending_jpg"]
+            cseq = frame_slot["pending_seq"]
+            frame_slot["pending_jpg"] = None
+        if not jpg:
+            continue
+        try:
+            r = sess.post(frame_url, params={"sid": sid, "seq": str(cseq)}, data=jpg, timeout=6)
+            if r.status_code == 200:
+                state["video_live"] = True
+            else:
+                state["video_live"] = False
+                time.sleep(0.5)
+        except Exception:
+            state["video_live"] = False
+            time.sleep(0.5)
+
+
 def _video_pusher_loop(
     local_stream_port: int,
     token: str,
     stop_ev: threading.Event,
     state: dict[str, Any],
 ) -> None:
-    """Читает локальный MJPEG-поток (с пометками ИИ) и отправляет кадры на VPS по WebSocket."""
+    """Читает локальный MJPEG-поток (с пометками ИИ) и отправляет кадры на VPS (WS с автопереходом на HTTP Keep-Alive)."""
     local_url = f"http://127.0.0.1:{local_stream_port}/stream"
     min_interval = 1.0 / max(1.0, MAX_PUSH_FPS)
     ws_headers = {"Authorization": f"Bearer {token}"}
+    ws_blocked = False
+
+    frame_cond = threading.Condition()
+    frame_slot: dict[str, Any] = {"pending_jpg": None, "pending_seq": 0}
+    http_workers_started = False
+    session_sid = f"{os.getpid()}_{int(time.time())}"
+    seq_counter = 0
+
+    def _ensure_http_workers() -> None:
+        nonlocal http_workers_started
+        if http_workers_started:
+            return
+        http_workers_started = True
+        for _ in range(2):
+            threading.Thread(
+                target=_http_frame_sender_worker,
+                args=(token, session_sid, stop_ev, state, frame_cond, frame_slot),
+                daemon=True,
+            ).start()
 
     while not stop_ev.is_set():
+        ws = None
+        if not ws_blocked:
+            try:
+                ws = ws_connect(WS_INGEST_URL, additional_headers=ws_headers, open_timeout=8, ping_interval=20, ping_timeout=15)
+            except Exception as exc:
+                err_txt = str(exc)
+                if "403" in err_txt or "not allowed" in err_txt.lower():
+                    ws_blocked = True
+                    print("[INFO] WebSocket запрещён прокси — переключаюсь на HTTP/1.1 Keep-Alive (2 потока).", flush=True)
+                ws = None
+
+        if ws is None:
+            _ensure_http_workers()
+
         try:
-            with ws_connect(WS_INGEST_URL, additional_headers=ws_headers, open_timeout=10, ping_interval=20, ping_timeout=15) as ws:
-                with requests.get(local_url, stream=True, timeout=(3, 8)) as resp:
-                    if resp.status_code != 200:
-                        state["video_live"] = False
-                        time.sleep(2.0)
+            with requests.get(local_url, stream=True, timeout=(3, 8)) as resp:
+                if resp.status_code != 200:
+                    state["video_live"] = False
+                    time.sleep(2.0)
+                    continue
+                buf = bytearray()
+                last_push = 0.0
+                for chunk in resp.iter_content(chunk_size=16384):
+                    if stop_ev.is_set():
+                        break
+                    if not chunk:
                         continue
-                    buf = bytearray()
-                    last_push = 0.0
-                    for chunk in resp.iter_content(chunk_size=16384):
-                        if stop_ev.is_set():
+                    buf.extend(chunk)
+                    latest_jpg: bytes | None = None
+                    while True:
+                        soi = buf.find(b"\xff\xd8")
+                        if soi == -1:
+                            if len(buf) > 131072:
+                                buf.clear()
                             break
-                        if not chunk:
-                            continue
-                        buf.extend(chunk)
-                        latest_jpg: bytes | None = None
-                        while True:
-                            soi = buf.find(b"\xff\xd8")
-                            if soi == -1:
-                                if len(buf) > 131072:
-                                    buf.clear()
-                                break
-                            eoi = buf.find(b"\xff\xd9", soi + 2)
-                            if eoi == -1:
-                                if soi > 0:
-                                    del buf[:soi]
-                                break
-                            jpg = bytes(buf[soi : eoi + 2])
-                            del buf[: eoi + 2]
-                            if len(jpg) > 512:
-                                latest_jpg = jpg
-                        if latest_jpg is not None:
-                            now_t = time.perf_counter()
-                            if now_t - last_push >= min_interval:
-                                last_push = now_t
-                                web_jpg = _compress_for_web(latest_jpg)
+                        eoi = buf.find(b"\xff\xd9", soi + 2)
+                        if eoi == -1:
+                            if soi > 0:
+                                del buf[:soi]
+                            break
+                        jpg = bytes(buf[soi : eoi + 2])
+                        del buf[: eoi + 2]
+                        if len(jpg) > 512:
+                            latest_jpg = jpg
+                    if latest_jpg is not None:
+                        now_t = time.perf_counter()
+                        if now_t - last_push >= min_interval:
+                            last_push = now_t
+                            web_jpg = _compress_for_web(latest_jpg)
+                            if ws is not None:
                                 ws.send(web_jpg)
                                 state["video_live"] = True
+                            else:
+                                seq_counter += 1
+                                with frame_cond:
+                                    frame_slot["pending_jpg"] = web_jpg
+                                    frame_slot["pending_seq"] = seq_counter
+                                    frame_cond.notify()
         except Exception:
             state["video_live"] = False
             for _ in range(15):
                 if stop_ev.is_set():
                     break
                 time.sleep(0.1)
+        finally:
+            if ws is not None:
+                try:
+                    ws.close()
+                except Exception:
+                    pass
 
 
 def _sync_db_incremental(session: requests.Session, db_state: dict[str, Any]) -> int:

@@ -1014,44 +1014,68 @@ def inject_theme_css(dark: bool) -> None:
       .pill-gray .status-dot {{ background: #94A3B8; }}
 
       div[role="tablist"] {{
-        gap: 4px !important;
+        width: fit-content !important;
+        max-width: 100% !important;
+        gap: 3px !important;
         background: {v['tab_list_bg']} !important;
-        padding: 5px !important;
+        padding: 4px !important;
         border-radius: 11px !important;
         border: 1px solid {v['card_border']} !important;
+        box-shadow: none !important;
         margin-bottom: 14px !important;
       }}
+      div[role="tablist"]::after,
+      div[role="tablist"]::before {{
+        display: none !important;
+        content: none !important;
+      }}
+      div[role="tab"][data-testid="stTab"],
       button[role="tab"] {{
+        position: relative !important;
         height: auto !important;
-        padding: 8px 16px !important;
+        min-height: 34px !important;
+        padding: 6px 13px !important;
         border-radius: 8px !important;
         font-weight: 600 !important;
         color: {v['text_muted']} !important;
         background: transparent !important;
         border: 1px solid transparent !important;
-        transition: background 0.14s ease, color 0.14s ease !important;
+        box-shadow: none !important;
+        cursor: pointer !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease !important;
       }}
+      div[role="tab"][data-testid="stTab"]:hover,
       button[role="tab"]:hover {{
         background: {v['tab_hover_bg']} !important;
         color: {v['text_main']} !important;
       }}
+      div[role="tab"][data-testid="stTab"][aria-selected="true"],
+      div[role="tab"][data-testid="stTab"][data-selected="true"],
       button[role="tab"][aria-selected="true"] {{
         background: {v['tab_active_bg']} !important;
         color: {v['tab_active_text']} !important;
         border: 1px solid {v['tab_active_border']} !important;
-        box-shadow: 0 1px 2px {v['card_shadow']} !important;
+        box-shadow: 0 1px 3px {v['card_shadow']} !important;
       }}
+      div[role="tab"][data-testid="stTab"] p,
       button[role="tab"] p {{
-        font-size: 0.92rem !important;
+        font-size: 0.85rem !important;
+        font-weight: 600 !important;
         line-height: 1.25 !important;
-        padding: 0 2px !important;
+        padding: 0 !important;
         margin: 0 !important;
         color: inherit !important;
+        white-space: nowrap !important;
       }}
+      .react-aria-SelectionIndicator,
       div[data-baseweb="tab-highlight"],
       div[data-baseweb="tab-border"] {{
         display: none !important;
         height: 0 !important;
+        opacity: 0 !important;
       }}
 
       .story-card {{
@@ -1437,22 +1461,28 @@ def inject_theme_css(dark: bool) -> None:
 
         /* Вкладки в одну прокручиваемую горизонтальную строку */
         div[role="tablist"] {{
+          width: 100% !important;
           flex-wrap: nowrap !important;
           overflow-x: auto !important;
-          gap: 6px !important;
+          gap: 4px !important;
           padding: 4px !important;
-          margin-bottom: 8px !important;
+          margin-bottom: 10px !important;
           -webkit-overflow-scrolling: touch;
           scrollbar-width: none;
         }}
         div[role="tablist"]::-webkit-scrollbar {{
           display: none;
         }}
+        div[role="tab"][data-testid="stTab"],
         button[role="tab"] {{
-          font-size: 0.84rem !important;
-          padding: 7px 11px !important;
+          min-height: 32px !important;
+          padding: 6px 13px !important;
           white-space: nowrap !important;
           flex: 0 0 auto !important;
+        }}
+        div[role="tab"][data-testid="stTab"] p,
+        button[role="tab"] p {{
+          font-size: 0.83rem !important;
         }}
 
         /* Компактная мобильная панель метрик прямо под видео */
@@ -3328,11 +3358,11 @@ def main() -> None:
     if IS_PUBLIC_SERVER:
         tab1, tab_guests, tab2, tab3, tab4 = st.tabs(
             [
-                "🏡 Кормушка сейчас",
+                "🏡 Эфир",
                 "🐦 Наши гости",
                 "☀️ Ритмы и выводы",
                 "⚡ Как работает ИИ",
-                "📋 Журнал наблюдений",
+                "📋 Журнал",
             ]
         )
         with tab1:
@@ -3354,7 +3384,7 @@ def main() -> None:
                 "📊 Активность котов",
                 "🎓 Обучить ИИ",
                 "⚡ Как работает ИИ",
-                "⚙️ Настройки и журнал",
+                "⚙️ Настройки",
             ]
         )
         with tab1:
@@ -3371,12 +3401,12 @@ def main() -> None:
 
     tab1, tab_guests, tab2, tab3, tab4, tab5 = st.tabs(
         [
-            "🏡 Кормушка сейчас",
+            "🏡 Эфир",
             "🐦 Наши гости",
-            "☀️ Ритмы и выводы",
+            "☀️ Ритмы",
             "🎓 Обучить ИИ",
             "⚡ Как работает ИИ",
-            "⚙️ Настройки и журнал",
+            "⚙️ Настройки",
         ]
     )
     with tab1:

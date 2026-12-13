@@ -25,6 +25,8 @@ def time_to_hours(hhmmss: str) -> float:
 
 
 def hours_to_hhmm(hours: float) -> str:
+    if pd.isna(hours):
+        return "—"
     total_min = int(round(hours * 60))
     h, m = divmod(total_min, 60)
     return f"{h:02d}:{m:02d}"
@@ -106,8 +108,9 @@ def sync_weather_open_meteo(start_date: str, end_date: str, cfg: dict[str, Any])
         return False, f"Не удалось загрузить погоду (офлайн или ошибка сети): {exc}"
 
 
-def build_daily_summary(visits_df: pd.DataFrame, cfg: dict[str, Any], weather_df: pd.DataFrame | None = None) -> pd.DataFrame:
-    if visits_df.empty:
+def build_daily_summary(visits_df: pd.DataFrame, cfg: dict[str, Any], weather_df: pd.DataFrame | None = None,
+                        observed_dates: list[str] | None = None) -> pd.DataFrame:
+    if visits_df.empty and not observed_dates:
         return pd.DataFrame()
 
     daily = (
@@ -116,12 +119,18 @@ def build_daily_summary(visits_df: pd.DataFrame, cfg: dict[str, Any], weather_df
             visits_count=("visit_id", "count"),
             first_hour=("start_hour", "min"),
             last_hour=("end_hour", "max"),
+            total_sec=("duration_sec", "sum"),
             avg_duration_sec=("duration_sec", "mean"),
             avg_brightness=("brightness", "mean"),
             max_birds_day=("max_birds", "max"),
         )
         .sort_values("date")
     )
+    if observed_dates:
+        daily = daily.set_index("date").reindex(observed_dates).reset_index()
+        daily["visits_count"] = daily.visits_count.fillna(0).astype(int)
+        daily["total_sec"] = daily.total_sec.fillna(0)
+    daily["total_min"] = daily.total_sec / 60
     sun_df = compute_sun_table(daily["date"].tolist(), cfg)
     daily = daily.merge(sun_df, on="date", how="left")
 

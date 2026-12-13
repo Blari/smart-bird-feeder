@@ -58,6 +58,10 @@ VISITS_COLUMNS = [
     "species",
 ]
 
+# Виды с малым числом независимых серий учитываются после проверки.
+REVIEW_BIRD_CLASSES = ("Лазоревка", "Дубонос")
+DEFAULT_BIRD_CLASSES = ["Синица", "Воробей", "Поползень", *REVIEW_BIRD_CLASSES, "Снегирь", "Другая птица"]
+
 DEFAULT_CONFIG: dict[str, Any] = {
     "city": "Minsk",
     "region": "Belarus",
@@ -98,7 +102,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "use_custom_classifier": True,
     # Настраиваемые имена/виды для интерактивного обучения (отдельно для птиц и котов)
     "custom_classes": {
-        "bird": ["Синица", "Воробей", "Снегирь", "Другая птица"],
+        "bird": DEFAULT_BIRD_CLASSES,
         "cat": ["Васька", "Мини", "Третий кот"],
     },
     # Тема интерфейса: "light" или "dark"

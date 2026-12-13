@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 import shutil
 import time
 from datetime import datetime
@@ -148,7 +149,33 @@ def _get_base_cls_weights() -> Path:
     return MODELS_DIR / "yolo26n-cls.pt"
 
 
-def train_custom_classifier(mode: str, epochs: int = 18) -> tuple[bool, str, dict[str, Any] | None]:
+def split_samples(images: list[Path]) -> tuple[list[Path], list[Path]]:
+    """Держим серии соседних кадров вместе, чтобы не завышать оценку."""
+    groups = []
+    last = None
+    for image in sorted(images):
+        match = re.match(r"crop_([0-9]{8}_[0-9]{6})", image.name)
+        stamp = datetime.strptime(match[1], "%Y%m%d_%H%M%S") if match else None
+        if not stamp or not last or (stamp - last).total_seconds() > 60:
+            groups.append([])
+        groups[-1].append(image)
+        last = stamp
+    if len(groups) < 2:
+        return images, []
+    random.Random(42).shuffle(groups)
+    groups.sort(key=len)
+    # Выбираем целые серии, близкие по сумме к 20% класса.
+    goal = max(1, round(len(images) * .2))
+    valid = []
+    while len(groups) > 1 and len(valid) < goal:
+        idx = min(range(len(groups)), key=lambda i: abs(goal - len(valid) - len(groups[i])))
+        if valid and len(groups[idx]) > 2 * (goal - len(valid)):
+            break
+        valid.extend(groups.pop(idx))
+    return [p for g in groups for p in g], valid
+
+
+def train_custom_classifier(mode: str, epochs: int = 18, *, candidate: bool = False) -> tuple[bool, str, dict[str, Any] | None]:
     """Обучает свой лёгкий классификатор YOLO-cls на размеченных фото в data/trainer/dataset/{mode}/."""
     ensure_dirs()
     ds_root = get_dataset_dir(mode)
@@ -167,25 +194,29 @@ def train_custom_classifier(mode: str, epochs: int = 18) -> tuple[bool, str, dic
     id_to_name: dict[str, str] = {}
     counts: dict[str, int] = {}
     rng = random.Random(42)
+    val_counts = {}
 
     for idx, cdir in enumerate(class_dirs):
         key = f"cls_{idx:02d}"
         id_to_name[key] = cdir.name
         imgs = [p for p in cdir.iterdir() if p.suffix.lower() in IMAGE_EXTS]
-        rng.shuffle(imgs)
         counts[cdir.name] = len(imgs)
-
-        val_n = max(1, int(round(len(imgs) * 0.2)))
-        val_imgs = imgs[:val_n]
-        train_imgs = imgs[val_n:] or imgs
+        train_imgs, val_imgs = split_samples(imgs)
+        if not val_imgs:
+            return False, f"{cdir.name} — нужны фото минимум из двух разных серий с интервалом более минуты.", None
+        val_counts[cdir.name] = len(val_imgs)
+        if mode == "bird":
+            # Ограничиваем перевес самого частого вида, дублируем только обучающие фото.
+            train_imgs = rng.sample(train_imgs, min(len(train_imgs), 180))
+            train_imgs += rng.choices(train_imgs, k=max(0, 60 - len(train_imgs)))
 
         t_dst = split_dir / "train" / key
         v_dst = split_dir / "val" / key
         t_dst.mkdir(parents=True, exist_ok=True)
         v_dst.mkdir(parents=True, exist_ok=True)
 
-        for p in train_imgs:
-            shutil.copy2(p, t_dst / p.name)
+        for i, p in enumerate(train_imgs):
+            shutil.copy2(p, t_dst / f"{i}_{p.name}")
         for p in val_imgs:
             shutil.copy2(p, v_dst / p.name)
 
@@ -219,6 +250,9 @@ def train_custom_classifier(mode: str, epochs: int = 18) -> tuple[bool, str, dic
         return False, "Обучение завершилось, но файл весов не найден.", None
 
     out_pt, out_meta = get_custom_model_paths(mode)
+    if candidate:
+        out_pt = out_pt.with_stem(out_pt.stem + "_candidate")
+        out_meta = out_meta.with_stem(out_meta.stem + "_candidate")
     shutil.copy2(best_pt, out_pt)
 
     # Маппинг числового индекса модели -> русское имя
@@ -226,11 +260,12 @@ def train_custom_classifier(mode: str, epochs: int = 18) -> tuple[bool, str, dic
     raw_names = trained_model.names  # {0: 'cls_00', 1: 'cls_01', ...}
     idx_to_ru = {str(k): id_to_name.get(str(v), str(v)) for k, v in raw_names.items()}
 
-    top1 = None
-    try:
-        top1 = round(float(results.results_dict.get("metrics/accuracy_top1", 0.0)) * 100.0, 1)
-    except Exception:
-        pass
+    correct = {}
+    for key, name in id_to_name.items():
+        paths = sorted((split_dir / "val" / key).iterdir())
+        predictions = trained_model.predict([str(p) for p in paths], imgsz=224, device="cpu", verbose=False, batch=16)
+        correct[name] = sum(raw_names[int(pred.probs.top1)] == key for pred in predictions)
+    top1 = round(100 * sum(correct.values()) / sum(val_counts.values()), 1)
 
     elapsed = round(time.perf_counter() - t0, 1)
     meta = {
@@ -242,6 +277,9 @@ def train_custom_classifier(mode: str, epochs: int = 18) -> tuple[bool, str, dic
         "accuracy_top1_pct": top1,
         "classes": idx_to_ru,
         "counts": counts,
+        "validation_counts": val_counts,
+        "validation_correct": correct,
+        "split": "series_60s",
     }
     out_meta.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
 

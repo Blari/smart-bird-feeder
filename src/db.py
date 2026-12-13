@@ -44,6 +44,30 @@ CREATE TABLE IF NOT EXISTS visits (
 CREATE INDEX IF NOT EXISTS idx_visits_mode_date ON visits(mode, date);
 CREATE INDEX IF NOT EXISTS idx_visits_mode_species ON visits(mode, species);
 
+CREATE TABLE IF NOT EXISTS coverage (
+    mode TEXT NOT NULL, day TEXT NOT NULL, minute INTEGER NOT NULL,
+    PRIMARY KEY (mode, day, minute)
+);
+CREATE TABLE IF NOT EXISTS experiments (
+    id INTEGER PRIMARY KEY, happened TEXT NOT NULL, action TEXT NOT NULL,
+    feed TEXT NOT NULL, grams REAL, note TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS suggestions (
+    mode TEXT NOT NULL, visit_id INTEGER NOT NULL, label TEXT NOT NULL,
+    PRIMARY KEY (mode, visit_id)
+);
+CREATE TABLE IF NOT EXISTS reviews (
+    mode TEXT NOT NULL, visit_id INTEGER NOT NULL, species TEXT NOT NULL,
+    updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (mode, visit_id)
+);
+CREATE TABLE IF NOT EXISTS tracks (
+    mode TEXT NOT NULL, visit_id INTEGER NOT NULL, track_id INTEGER NOT NULL,
+    start TEXT NOT NULL, end TEXT NOT NULL, frames INTEGER NOT NULL,
+    species TEXT NOT NULL, conf REAL,
+    PRIMARY KEY (mode, visit_id, track_id)
+);
+
 CREATE TABLE IF NOT EXISTS food_log (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     timestamp  TEXT NOT NULL UNIQUE,
@@ -160,7 +184,59 @@ def upsert_visits_batch(mode: str, rows: list[dict[str, Any]], db_path: Path = D
             """,
             params,
         )
+        for row in rows:
+            if row.get("suggestion"):
+                conn.execute("INSERT OR REPLACE INTO suggestions VALUES (?,?,?)",
+                             (row.get("mode") or mode, row["visit_id"], row["suggestion"]))
+            if "tracks" in row:
+                key = (row.get("mode") or mode, row["visit_id"])
+                conn.execute("DELETE FROM tracks WHERE mode=? AND visit_id=?", key)
+                conn.executemany("INSERT INTO tracks VALUES(?,?,?,?,?,?,?,?)",
+                                 [(*key, *t) for t in row["tracks"]])
     return len(params)
+
+
+def count_visits(mode, day, db_path=DB_PATH):
+    init_db(db_path)
+    with db_session(db_path) as c:
+        return c.execute("SELECT COUNT(*) FROM visits WHERE mode=? AND date=?", (mode, day)).fetchone()[0]
+
+
+def mark_minute(mode, now, db_path=DB_PATH):
+    init_db(db_path)
+    with db_session(db_path) as c:
+        c.execute("INSERT OR IGNORE INTO coverage VALUES (?,?,?)",
+                  (mode, now.date().isoformat(), now.hour * 60 + now.minute))
+
+
+def review_visit(mode, visit_id, species, db_path=DB_PATH):
+    init_db(db_path)
+    with db_session(db_path) as c:
+        key = (mode, int(visit_id))
+        if species is None:
+            c.execute("DELETE FROM reviews WHERE mode=? AND visit_id=?", key)
+        else:
+            c.execute("""INSERT OR REPLACE INTO reviews(mode,visit_id,species)
+                         SELECT mode,visit_id,? FROM visits WHERE mode=? AND visit_id=?""",
+                      (species, *key))
+
+
+def add_experiment(happened, action, feed, grams, note, db_path=DB_PATH):
+    init_db(db_path)
+    with db_session(db_path) as c:
+        c.execute("INSERT INTO experiments(happened,action,feed,grams,note) VALUES(?,?,?,?,?)",
+                  (happened, action, feed, grams, note))
+
+
+def research_data(mode="bird", db_path=DB_PATH):
+    init_db(db_path)
+    with db_session(db_path) as c:
+        coverage = pd.read_sql_query("SELECT day,minute FROM coverage WHERE mode=? ORDER BY day,minute", c, params=(mode,))
+        experiments = pd.read_sql_query("SELECT * FROM experiments ORDER BY happened DESC,id DESC", c)
+        tracks = pd.read_sql_query("""SELECT date,visit_id,track_id,start,end,frames,t.species,conf
+                                      FROM tracks t JOIN visits USING(mode,visit_id)
+                                      WHERE mode=? ORDER BY visit_id DESC,track_id""", c, params=(mode,))
+    return coverage, experiments, tracks
 
 
 def fetch_visits_df(mode: str = "bird", db_path: Path = DB_PATH) -> pd.DataFrame:
@@ -169,16 +245,18 @@ def fetch_visits_df(mode: str = "bird", db_path: Path = DB_PATH) -> pd.DataFrame
         rows = conn.execute(
             """
             SELECT visit_id, date, start_time, end_time, duration_sec,
-                   max_conf, max_birds, brightness, image_path, species
-            FROM visits
+                   max_conf, max_birds, brightness, image_path,
+                   COALESCE(r.species, v.species) AS species, v.species AS model_species,
+                   r.updated IS NOT NULL AS reviewed, COALESCE(s.label, '') AS suggestion
+            FROM visits v LEFT JOIN reviews r USING(mode,visit_id) LEFT JOIN suggestions s USING(mode,visit_id)
             WHERE mode = ?
             ORDER BY date ASC, start_time ASC, visit_id ASC
             """,
             (mode,),
         ).fetchall()
     if not rows:
-        return pd.DataFrame(columns=VISITS_COLUMNS + ["start_hour", "end_hour"])
-    df = pd.DataFrame([dict(r) for r in rows], columns=VISITS_COLUMNS)
+        return pd.DataFrame(columns=VISITS_COLUMNS + ["model_species", "suggestion", "reviewed", "start_hour", "end_hour"])
+    df = pd.DataFrame([dict(r) for r in rows], columns=VISITS_COLUMNS + ["model_species", "suggestion", "reviewed"])
     df["visit_id"] = pd.to_numeric(df["visit_id"], errors="coerce").fillna(0).astype(int)
     df["duration_sec"] = pd.to_numeric(df["duration_sec"], errors="coerce").fillna(0.0)
     df["max_conf"] = pd.to_numeric(df["max_conf"], errors="coerce").fillna(0.0)
@@ -211,7 +289,8 @@ def fetch_visits_after(mode: str, after_id: int, limit: int = 500, db_path: Path
 def clear_visits(mode: str = "bird", db_path: Path = DB_PATH) -> None:
     init_db(db_path)
     with db_session(db_path) as conn:
-        conn.execute("DELETE FROM visits WHERE mode = ?", (mode,))
+        for table in ("suggestions", "reviews", "tracks", "coverage", "visits"):
+            conn.execute(f"DELETE FROM {table} WHERE mode = ?", (mode,))
 
 
 # ── Лог корма ─────────────────────────────────────────────────────────────────

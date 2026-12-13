@@ -29,3 +29,5 @@ models/*.xml
 models/*.bin
 models/*_openvino_model/
 models/custom_cls/
+data/backups/
+data/reports/

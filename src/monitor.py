@@ -36,6 +36,7 @@ from config import (
     LIVE_STATUS_PATH,
     ROOT_DIR,
     TARGET_PRESETS,
+    REVIEW_BIRD_CLASSES,
     VISITS_COLUMNS,
     YOLO26_OV,
     YOLO26_PT,
@@ -50,6 +51,9 @@ from config import (
     load_config,
     roi_to_pixels,
 )
+from archive_station import daily_backup
+from tracking import Track, associate, confirmed
+from db import count_visits, mark_minute
 from db import insert_visit as db_insert_visit, next_visit_id as db_next_visit_id
 from food_meter import append_food_log, compute_seed_profile_and_score, score_to_percent
 from species_guide import save_frames_as_mp4, species_to_slug
@@ -80,6 +84,7 @@ class ActiveVisit:
     brightness_sum: float = 0.0
     best_frame: np.ndarray | None = None
     best_boxes: list[Detection] = field(default_factory=list)
+    tracks: list[Track] = field(default_factory=list)
     species_votes: dict[str, int] = field(default_factory=dict)
 
 
@@ -152,7 +157,8 @@ def within_schedule(now: datetime, start_hhmm: str, end_hhmm: str) -> bool:
     sh, sm = [int(x) for x in start_hhmm.split(":")]
     eh, em = [int(x) for x in end_hhmm.split(":")]
     cur = now.hour * 60 + now.minute
-    return (sh * 60 + sm) <= cur <= (eh * 60 + em)
+    start, end = sh * 60 + sm, eh * 60 + em
+    return start <= cur < end if start < end else cur >= start or cur < end
 
 
 def detect_motion_opencv_boxes(
@@ -286,6 +292,13 @@ def extract_padded_crop(roi_frame: np.ndarray, d: Detection, pad_ratio: float = 
     return roi_frame[y1:y2, x1:x2]
 
 
+def split_species_vote(vote: str) -> tuple[str, str]:
+    """Возвращает отдельно вид для статистики и подсказку для ручной проверки."""
+    if vote.endswith("?") and vote[:-1] in REVIEW_BIRD_CLASSES:
+        return "", vote[:-1]
+    return vote, ""
+
+
 def classify_target_detections(
     cls_model: YOLO | None,
     classes_map: dict[str, str],
@@ -307,6 +320,8 @@ def classify_target_detections(
                 top_conf = float(res[0].probs.top1conf.item())
                 d.custom_name = classes_map.get(str(top_idx), f"class_{top_idx}")
                 d.custom_conf = top_conf
+                if d.custom_name in REVIEW_BIRD_CLASSES:
+                    d.custom_name += "?"
         except Exception:
             pass
 
@@ -506,6 +521,7 @@ def finalize_visit(
     rel_path = str(img_file.relative_to(ROOT_DIR)).replace("\\", "/")
     top_species = max(visit.species_votes, key=visit.species_votes.get) if visit.species_votes else ""
 
+    species, suggestion = split_species_vote(top_species)
     append_visit_row(
         {
             "visit_id": visit_id,
@@ -517,7 +533,9 @@ def finalize_visit(
             "max_birds": visit.max_birds,
             "brightness": avg_brightness,
             "image_path": rel_path,
-            "species": top_species,
+            "species": species,
+            "suggestion": suggestion,
+            "tracks": confirmed(visit.tracks),
         },
         mode=mode,
     )
@@ -564,7 +582,9 @@ class LiveStreamHub:
         ok, buf = cv2.imencode(".jpg", image, [int(cv2.IMWRITE_JPEG_QUALITY), quality])
         if not ok:
             return
-        raw = buf.tobytes()
+        self.publish_jpeg(buf.tobytes())
+
+    def publish_jpeg(self, raw: bytes) -> None:
         with self._cond:
             self._jpeg = raw
             self._seq += 1
@@ -574,41 +594,47 @@ class LiveStreamHub:
         with self._cond:
             if self._seq == last_seq:
                 self._cond.wait(timeout=timeout)
-            return self._jpeg, self._seq
+            return (self._jpeg if self._seq != last_seq else None), self._seq
 
 
-def start_mjpeg_server(hub: LiveStreamHub, port: int = 8502) -> ThreadingHTTPServer | None:
+def start_mjpeg_server(hub: LiveStreamHub, port: int = 8502, clean: LiveStreamHub | None = None) -> ThreadingHTTPServer | None:
     class _Handler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: Any) -> None:
             return
 
         def do_GET(self) -> None:
-            if self.path.startswith("/stream"):
-                self.send_response(200)
-                self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
-                self.send_header("Pragma", "no-cache")
+            channel = hub
+            route = self.path.partition("?")[0]
+            local_view = (self.client_address[0] == "127.0.0.1" and
+                          self.headers.get("Sec-Fetch-Site", "none") in ("same-site", "same-origin", "none"))
+            if route == "/clean" and clean is not None and local_view:
+                channel = clean
+            elif route != "/stream":
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+            self.send_header("Pragma", "no-cache")
+            if route == "/stream":
                 self.send_header("Access-Control-Allow-Origin", "*")
-                self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
-                self.end_headers()
-                seq = 0
-                try:
-                    while True:
-                        jpg, seq = hub.wait_next(seq, timeout=2.0)
-                        if not jpg:
-                            continue
-                        self.wfile.write(
-                            b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: "
-                            + str(len(jpg)).encode()
-                            + b"\r\n\r\n"
-                            + jpg
-                            + b"\r\n"
-                        )
-                        self.wfile.flush()
-                except Exception:
-                    return
-            else:
-                self.send_response(404)
-                self.end_headers()
+            self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+            self.end_headers()
+            seq = 0
+            try:
+                while True:
+                    jpg, seq = channel.wait_next(seq, timeout=2.0)
+                    if not jpg:
+                        continue
+                    self.wfile.write(
+                        b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: "
+                        + str(len(jpg)).encode()
+                        + b"\r\n\r\n"
+                        + jpg
+                        + b"\r\n"
+                    )
+                    self.wfile.flush()
+            except Exception:
+                return
 
     try:
         server = ThreadingHTTPServer(("0.0.0.0", port), _Handler)
@@ -727,6 +753,8 @@ def main() -> None:
     parser.add_argument("--preview", action="store_true", help="Показать окно OpenCV с рамками")
     parser.add_argument("--ignore-schedule", action="store_true", help="Работать вне расписания 07:30-18:00")
     args = parser.parse_args()
+    if not args.source and args.preview:
+        LIVE_STATUS_PATH.with_name("monitor.stop").unlink(missing_ok=True)
 
     ensure_dirs()
     cfg = load_config()
@@ -741,24 +769,18 @@ def main() -> None:
     variant = str(cfg.get("model_variant", "yolo26m"))
     stream_hub = LiveStreamHub()
     stream_port = int(cfg.get("stream_port", 8502))
-    mjpeg_server = start_mjpeg_server(stream_hub, port=stream_port)
+    clean_hub = LiveStreamHub() if target_mode == "bird" else None
+    mjpeg_server = start_mjpeg_server(stream_hub, port=stream_port, clean=clean_hub)
 
     print(f"Загружаю детектор {variant.upper()} (цель: {target_label})...")
     model, active_dev, model_label = load_detector(pref_dev, variant=variant)
     cls_model, cls_map = load_custom_classifier(target_mode, bool(cfg.get("use_custom_classifier", True)))
     print(f"Готово: {model_label}")
 
-    if args.source:
-        cap = cv2.VideoCapture(args.source)
-        source_label = Path(args.source).name
-    else:
-        cap = cv2.VideoCapture(cam_idx, cv2.CAP_DSHOW)
-        cap.set(cv2.CAP_PROP_FRAME_WIDTH, int(cfg["frame_width"]))
-        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, int(cfg["frame_height"]))
-        source_label = f"USB Camera #{cam_idx}"
-
-    if not cap.isOpened():
-        print(f"Ошибка: не удалось открыть источник ({source_label}).")
+    source_label = Path(args.source).name if args.source else f"USB Camera #{cam_idx}"
+    cap = cv2.VideoCapture(args.source) if args.source else None
+    if args.source and not cap.isOpened():
+        print(f"Ошибка открытия {source_label}")
         if mjpeg_server is not None:
             mjpeg_server.shutdown()
         return
@@ -778,8 +800,14 @@ def main() -> None:
     total_frames = 0
     yolo_calls = 0
     seen_yolo_seq = 0
-    today_visits = 0
     today_str = datetime.now().strftime("%Y-%m-%d")
+    today_visits = count_visits(target_mode, today_str)
+    last_minute = None
+    retry_delay = 1
+    last_schedule_check = 0.0
+    stop_request = LIVE_STATUS_PATH.with_name("monitor.stop")
+    if not args.source:
+        daily_backup()
     last_live_write = 0.0
     last_yolo_ms = 0.0
     last_periodic_yolo = 0.0
@@ -806,17 +834,34 @@ def main() -> None:
             loop_t0 = time.perf_counter()
             now = datetime.now()
 
+            if not args.source and stop_request.exists():
+                break
             if now.strftime("%Y-%m-%d") != today_str:
+                if active_visit is not None:
+                    if finalize_visit(active_visit, visit_id, roi_px, int(cfg["min_confirm_frames"]), target_label, mode=target_mode):
+                        visit_id += 1
+                    active_visit = None
                 today_str = now.strftime("%Y-%m-%d")
-                today_visits = 0
+                today_visits = count_visits(target_mode, today_str)
+                if not args.source:
+                    daily_backup()
 
             if not args.source and not args.ignore_schedule:
+                if loop_t0 - last_schedule_check > 15:
+                    saved = load_config()
+                    cfg["schedule_start"], cfg["schedule_end"] = saved["schedule_start"], saved["schedule_end"]
+                    last_schedule_check = loop_t0
                 if not within_schedule(now, cfg["schedule_start"], cfg["schedule_end"]):
                     if active_visit is not None:
                         if finalize_visit(active_visit, visit_id, roi_px, int(cfg["min_confirm_frames"]), target_label, mode=target_mode):
                             visit_id += 1
                             today_visits += 1
                         active_visit = None
+                    if cap is not None:
+                        cap.release()
+                        cap = None
+                        clip_ring.clear()
+                        last_detections = []
                     atomic_write_json(
                         LIVE_STATUS_PATH,
                         {
@@ -828,17 +873,47 @@ def main() -> None:
                             "today_visits": today_visits,
                         },
                     )
-                    time.sleep(10)
+                    time.sleep(2)
                     continue
 
-            ok, frame = cap.read()
+            try:
+                if cap is None:
+                    cap = cv2.VideoCapture(cam_idx, cv2.CAP_DSHOW)
+                    cap.set(cv2.CAP_PROP_FRAME_WIDTH, int(cfg["frame_width"]))
+                    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, int(cfg["frame_height"]))
+                    seen_yolo_seq = yolo_worker.poll(seen_yolo_seq)[1]
+                ok, frame = cap.read()
+            except cv2.error as exc:
+                print(f"Камера недоступна: {exc}", flush=True)
+                ok = False
             if not ok:
                 if args.source:
                     print("Видео закончилось.")
                     break
-                time.sleep(0.5)
+                if active_visit is not None:
+                    if finalize_visit(active_visit, visit_id, roi_px, int(cfg["min_confirm_frames"]), target_label, mode=target_mode):
+                        visit_id += 1
+                        today_visits += 1
+                    active_visit = None
+                if cap is not None:
+                    cap.release()
+                    cap = None
+                clip_ring.clear()
+                last_detections = []
+                atomic_write_json(LIVE_STATUS_PATH, dict(state="reconnecting", updated_at=now.strftime("%Y-%m-%d %H:%M:%S"),
+                                                         today_visits=today_visits, retry_sec=retry_delay))
+                for _ in range(retry_delay):
+                    if stop_request.exists():
+                        break
+                    time.sleep(1)
+                retry_delay = min(30, retry_delay * 2)
                 continue
 
+            retry_delay = 1
+            minute = now.replace(second=0, microsecond=0)
+            if not args.source and minute != last_minute:
+                mark_minute(target_mode, now)
+                last_minute = minute
             h, w = frame.shape[:2]
             roi_px = roi_to_pixels(cfg["roi"], w, h)
             rx1, ry1, rx2, ry2 = roi_px
@@ -878,6 +953,8 @@ def main() -> None:
                 max_c = max(d.conf for d in target_dets)
                 if active_visit is None:
                     active_visit = ActiveVisit(start_dt=now, last_seen_dt=now)
+                if target_mode == "bird" and cfg.get("track_birds", True):
+                    associate(active_visit.tracks, now, target_dets)
                 active_visit.last_seen_dt = now
                 active_visit.confirm_frames += 1
                 active_visit.max_birds = max(active_visit.max_birds, len(target_dets))
@@ -900,7 +977,8 @@ def main() -> None:
                             total_votes = sum(active_visit.species_votes.values())
                             top_votes = active_visit.species_votes.get(top_sp, 0) if top_sp else 0
                             purity = (top_votes / total_votes) if total_votes > 0 else 0.0
-                            sp_slug = species_to_slug(top_sp)
+                            species, _ = split_species_vote(top_sp)
+                            sp_slug = species_to_slug(species) if species else ""
                             v_dur = (active_visit.last_seen_dt - active_visit.start_dt).total_seconds()
                             sp_vdir = GALLERY_DIR / sp_slug / "videos"
                             has_any_clip = sp_vdir.exists() and any(sp_vdir.glob("*.mp4"))
@@ -991,6 +1069,7 @@ def main() -> None:
             if target_mode == "bird":
                 clean_jpg = _encode_clean_clip_frame(frame, max_width=960, quality=78)
                 if clean_jpg is not None:
+                    clean_hub.publish_jpeg(clean_jpg)
                     clip_ring.append((time.perf_counter(), clean_jpg))
                 now_c = time.perf_counter()
                 if now_c - last_clip_check >= 0.4:
@@ -1025,6 +1104,7 @@ def main() -> None:
                     "today_visits": today_visits,
                     "ai_sees": sees_str,
                     "stream_port": stream_port,
+                    "clean_stream": clean_hub is not None,
                 }
                 if food_pct_now is not None:
                     status_payload["food_pct"] = food_pct_now
@@ -1054,7 +1134,10 @@ def main() -> None:
                 mjpeg_server.shutdown()
             except Exception:
                 pass
-        cap.release()
+        if cap is not None:
+            cap.release()
+        if not args.source:
+            stop_request.unlink(missing_ok=True)
         if args.preview:
             cv2.destroyAllWindows()
         atomic_write_json(

@@ -45,7 +45,7 @@ def get_monitor_pid() -> int | None:
             proc = psutil.Process(pid)
             if proc.is_running() and proc.status() != psutil.STATUS_ZOMBIE:
                 cmd = " ".join(proc.cmdline()).lower()
-                if "monitor.py" in cmd or "python" in proc.name().lower():
+                if str(ROOT_DIR / "src" / "monitor.py").lower() in cmd and "python" in proc.name().lower():
                     return pid
     except Exception:
         pass
@@ -60,14 +60,15 @@ def is_monitor_running() -> bool:
     return get_monitor_pid() is not None
 
 
-def start_monitor(ignore_schedule: bool = True, preview: bool = False) -> tuple[bool, str]:
+def start_monitor(ignore_schedule: bool = False, preview: bool = False) -> tuple[bool, str]:
     ensure_dirs()
     if is_monitor_running():
         return False, "Мониторинг уже запущен."
 
+    (LIVE_DIR / "monitor.stop").unlink(missing_ok=True)
     py_exe = sys.executable
     script = ROOT_DIR / "src" / "monitor.py"
-    args = [py_exe, str(script)]
+    args = [py_exe, "-u", str(script)]
     if ignore_schedule:
         args.append("--ignore-schedule")
     if preview:
@@ -86,6 +87,7 @@ def start_monitor(ignore_schedule: bool = True, preview: bool = False) -> tuple[
         creationflags=creation_flags,
     )
     PID_PATH.write_text(str(proc.pid), encoding="utf-8")
+    (LIVE_DIR / "monitor.enabled").touch()
     port = int(load_config().get("stream_port", 8502))
     deadline = time.perf_counter() + 4.5
     while time.perf_counter() < deadline:
@@ -100,11 +102,19 @@ def start_monitor(ignore_schedule: bool = True, preview: bool = False) -> tuple[
 
 
 def stop_monitor() -> tuple[bool, str]:
+    (LIVE_DIR / "monitor.enabled").unlink(missing_ok=True)
     pid = get_monitor_pid()
     if pid is None:
         return False, "Мониторинг уже остановлен."
     try:
         proc = psutil.Process(pid)
+        (LIVE_DIR / "monitor.stop").touch()
+        try:
+            proc.wait(timeout=6)
+            PID_PATH.unlink(missing_ok=True)
+            return True, "Мониторинг остановлен."
+        except psutil.TimeoutExpired:
+            pass
         procs = proc.children(recursive=True) + [proc]
         for p in procs:
             try:
@@ -118,6 +128,7 @@ def stop_monitor() -> tuple[bool, str]:
             except Exception:
                 pass
         PID_PATH.unlink(missing_ok=True)
+        (LIVE_DIR / "monitor.stop").unlink(missing_ok=True)
         return True, "Мониторинг остановлен."
     except Exception as exc:
         return False, f"Ошибка остановки: {exc}"
@@ -257,7 +268,7 @@ def get_cloud_sync_pid() -> int | None:
             proc = psutil.Process(pid)
             if proc.is_running() and proc.status() != psutil.STATUS_ZOMBIE:
                 cmd = " ".join(proc.cmdline()).lower()
-                if "cloud_sync.py" in cmd or "python" in proc.name().lower():
+                if str(ROOT_DIR / "src" / "cloud_sync.py").lower() in cmd and "python" in proc.name().lower():
                     return pid
     except Exception:
         pass

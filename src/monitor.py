@@ -126,6 +126,17 @@ def append_visit_row(row: dict[str, Any], mode: str = "bird") -> None:
     db_insert_visit(mode, row)
 
 
+_LAST_DISK_WARN_TS = 0.0
+
+
+def _warn_disk_once(path: Path, exc: OSError) -> None:
+    global _LAST_DISK_WARN_TS
+    now_t = time.perf_counter()
+    if now_t - _LAST_DISK_WARN_TS >= 60.0:
+        _LAST_DISK_WARN_TS = now_t
+        print(f"[WARN] Ошибка записи {path.name}: {exc} (пропускаю кадр, мониторинг продолжается)", flush=True)
+
+
 def atomic_write_json(path: Path, data: dict[str, Any]) -> None:
     tmp = path.with_suffix(".tmp")
     payload = json.dumps(data, ensure_ascii=False, indent=2)
@@ -136,6 +147,10 @@ def atomic_write_json(path: Path, data: dict[str, Any]) -> None:
             return
         except PermissionError:
             time.sleep(0.03)
+        except OSError as exc:
+            tmp.unlink(missing_ok=True)
+            _warn_disk_once(path, exc)
+            return
 
 
 def atomic_write_jpg(path: Path, image: np.ndarray, quality: int = 86) -> None:
@@ -151,6 +166,10 @@ def atomic_write_jpg(path: Path, image: np.ndarray, quality: int = 86) -> None:
             return
         except PermissionError:
             time.sleep(0.03)
+        except OSError as exc:
+            tmp.unlink(missing_ok=True)
+            _warn_disk_once(path, exc)
+            return
 
 
 def within_schedule(now: datetime, start_hhmm: str, end_hhmm: str) -> bool:
